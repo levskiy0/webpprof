@@ -5,7 +5,9 @@ versioning and are published from `v*` Git tags.
 
 ## 0.6.2 - 2026-12-17
 
-Root release with documentation only, plus `cmd/webpprof-mcp` v0.6.0.
+Root release with documentation only. Released alongside `cmd/webpprof-mcp`
+v0.6.0, `profiler/echo` v0.4.0, `profiler/gin` v0.4.0, `profiler/grpc` v0.4.0,
+`profiler/fiber` v0.3.2, and `profiler/kafka` v0.3.3.
 
 ### Added
 
