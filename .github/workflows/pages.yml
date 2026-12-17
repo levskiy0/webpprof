@@ -34,8 +34,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p _site
-          cp site/* _site/
-          cp docs/images/webpprof-demo.gif docs/images/social-preview.png ui/logo.svg _site/
+          cp -R site/. _site/
+          cp docs/images/social-preview.png ui/logo.svg _site/
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

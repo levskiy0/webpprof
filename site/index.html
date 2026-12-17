@@ -7,7 +7,7 @@
   <meta name="description" content="Open-source request profiler and debug toolbar for Go. See SQL, N+1 queries, cache, jobs, logs and HTTP calls per request, and let Claude Code or Cursor debug it over MCP.">
   <link rel="canonical" href="https://levskiy0.github.io/webpprof/">
   <link rel="icon" href="logo.svg" type="image/svg+xml">
-  <meta name="theme-color" content="#4f46e5">
+  <meta name="theme-color" content="#f5f5f5">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="webpprof">
   <meta property="og:title" content="webpprof: Laravel Telescope-like request profiler for Go, with MCP">
@@ -18,6 +18,9 @@
   <meta property="og:image:height" content="640">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image" content="https://levskiy0.github.io/webpprof/social-preview.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -34,6 +37,7 @@
         "downloadUrl": "https://pkg.go.dev/github.com/levskiy0/webpprof",
         "codeRepository": "https://github.com/levskiy0/webpprof",
         "image": "https://levskiy0.github.io/webpprof/social-preview.png",
+        "screenshot": "https://levskiy0.github.io/webpprof/images/timeline.webp",
         "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
       },
       {
@@ -58,6 +62,11 @@
             "@type": "Question",
             "name": "How is webpprof different from pprof?",
             "acceptedAnswer": { "@type": "Answer", "text": "pprof shows where a process spends CPU and memory. webpprof shows what one HTTP request did: its SQL, cache, outgoing calls, logs and failures, with automatic findings. The two complement each other." }
+          },
+          {
+            "@type": "Question",
+            "name": "Is it safe to run in production?",
+            "acceptedAnswer": { "@type": "Answer", "text": "webpprof is built for development and short diagnostic sessions. On a shared environment, bind it to loopback or a private network, always set a token, and read the security guide." }
           }
         ]
       }
@@ -65,182 +74,462 @@
   }
   </script>
   <style>
-    :root { --ink:#14161f; --muted:#555b6e; --line:#e2e5ec; --bg:#f6f7fa; --card:#fff; --accent:#4f46e5; --accent-soft:#eef0ff; --code:#272b3a; }
+    :root {
+      --bg: #f5f5f5;
+      --card: #fff;
+      --line: #e8e8e8;
+      --ink: #222;
+      --soft: #3f3f3f;
+      --muted: #737373;
+      --faint: #a3a3a3;
+      --amber: #f4aa41;
+      --amber-ink: #a35f00;
+      --amber-soft: #fdf3e3;
+      --dark: #191919;
+      --sans: Geist, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      --mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
     * { box-sizing: border-box; }
-    body { margin:0; font:17px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Helvetica, Arial, sans-serif; color:var(--ink); background:var(--bg); }
-    a { color:var(--accent); }
-    p code { overflow-wrap:anywhere; }
-    .wrap { max-width:1080px; margin:0 auto; padding:0 24px; }
-    header.top { display:flex; align-items:center; justify-content:space-between; padding:22px 0; }
-    .brand { display:flex; align-items:center; gap:12px; font-weight:700; font-size:22px; color:var(--ink); text-decoration:none; }
-    .brand img { width:40px; height:40px; }
-    nav a { margin-left:20px; color:var(--muted); text-decoration:none; font-weight:500; }
-    nav a:hover { color:var(--ink); }
-    .hero { text-align:center; padding:48px 0 32px; }
-    .hero h1 { font-size:clamp(34px, 5vw, 54px); line-height:1.08; letter-spacing:-.03em; margin:0 auto; max-width:900px; }
-    .hero h1 em { font-style:normal; color:var(--accent); }
-    .hero p { color:var(--muted); font-size:20px; max-width:760px; margin:20px auto 0; }
-    .cta { display:flex; gap:12px; justify-content:center; margin-top:28px; flex-wrap:wrap; }
-    .btn { display:inline-block; padding:12px 22px; border-radius:10px; font-weight:600; text-decoration:none; border:1px solid var(--line); background:var(--card); color:var(--ink); }
-    .btn.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
-    .install { margin:26px auto 0; max-width:620px; background:var(--code); color:#e8eaf2; border-radius:10px; padding:14px 18px; font:15px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; text-align:left; overflow-x:auto; }
-    .demo { margin:40px auto 0; max-width:1100px; }
-    .demo img { width:100%; height:auto; border-radius:14px; border:1px solid var(--line); box-shadow:0 20px 60px rgba(20,22,31,.12); display:block; }
-    section { padding:56px 0 8px; }
-    section h2 { font-size:32px; letter-spacing:-.02em; margin:0 0 8px; }
-    section > .wrap > p.lead { color:var(--muted); margin:0 0 26px; max-width:760px; }
-    .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:16px; }
-    .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; }
-    .card h3 { margin:0 0 6px; font-size:18px; }
-    .card p { margin:0; color:var(--muted); font-size:15.5px; }
-    pre { background:var(--code); color:#e8eaf2; border-radius:10px; padding:16px 18px; overflow-x:auto; font:14px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; margin:0 0 16px; }
-    .two { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:24px; align-items:start; }
-    @media (max-width:820px) { .two { grid-template-columns:minmax(0,1fr); } nav a:not(.gh) { display:none; } }
-    .table-scroll { overflow-x:auto; }
-    table { width:100%; min-width:620px; border-collapse:collapse; background:var(--card); border:1px solid var(--line); border-radius:12px; overflow:hidden; font-size:15.5px; }
-    th, td { text-align:left; padding:12px 16px; border-bottom:1px solid var(--line); vertical-align:top; }
-    th { background:#fafbfc; font-weight:600; }
-    tr:last-child td { border-bottom:0; }
-    .tags { display:flex; flex-wrap:wrap; gap:8px; }
-    .tag { background:var(--card); border:1px solid var(--line); border-radius:999px; padding:6px 14px; font-size:15px; }
-    details { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px 20px; margin-bottom:10px; }
-    summary { font-weight:600; cursor:pointer; }
-    details p { color:var(--muted); margin:10px 0 0; }
-    footer { padding:56px 0 40px; color:var(--muted); font-size:15px; text-align:center; }
+    html { scroll-behavior: smooth; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
+    a { color: inherit; }
+    img { max-width: 100%; height: auto; display: block; }
+    code, pre { font-family: var(--mono); }
+    .wrap { max-width: 1300px; margin: 0 auto; padding: 0 24px; }
+    .hl { color: var(--amber-ink); }
+    h1, h2, h3, .lead, .sub, .center > p { text-wrap: balance; }
+    a.hl { text-decoration: none; }
+    a.hl:hover { text-decoration: underline; }
+
+    /* Navigation */
+    .nav { position: sticky; top: 0; z-index: 10; background: rgba(245,245,245,.86); backdrop-filter: saturate(180%) blur(12px); -webkit-backdrop-filter: saturate(180%) blur(12px); }
+    .nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 64px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 17px; letter-spacing: -.01em; text-decoration: none; }
+    .brand img { width: 28px; height: 28px; }
+    .links { display: flex; gap: 2px; }
+    .links a { padding: 8px 12px; border-radius: 8px; font-size: 14px; color: var(--soft); text-decoration: none; }
+    .links a:hover { background: #ebebeb; }
+    .nav-cta { display: flex; gap: 8px; }
+
+    /* Buttons */
+    .btn { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 22px; border-radius: 12px; font: 500 14px var(--sans); text-decoration: none; color: var(--ink); background: var(--card); border: 1px solid var(--line); cursor: pointer; white-space: nowrap; }
+    .btn:hover { border-color: #d4d4d4; }
+    .btn.amber { background: var(--amber); border-color: var(--amber); color: #1a1205; }
+    .btn.amber:hover { background: #ef9f2e; border-color: #ef9f2e; }
+    .btn.sm { height: 34px; padding: 0 12px; border-radius: 10px; font-size: 13px; }
+    .btn.dark { background: var(--ink); border-color: var(--ink); color: #fff; }
+    .btn.dark:hover { background: #000; }
+    .btn svg { width: 16px; height: 16px; }
+    .ctas { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+
+    /* Hero */
+    .hero { text-align: center; padding: 76px 0 48px; }
+    h1 { font-weight: 400; font-size: clamp(42px, 6.4vw, 76px); line-height: 1.02; letter-spacing: -.04em; margin: 0 auto; max-width: 960px; }
+    .hero .sub { color: var(--muted); font-size: 18px; line-height: 1.55; letter-spacing: -.01em; max-width: 640px; margin: 22px auto 0; }
+    .hero .ctas { margin-top: 30px; }
+    .copy { display: inline-flex; align-items: center; gap: 12px; margin-top: 22px; padding: 7px 7px 7px 16px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; font: 400 14px var(--mono); color: var(--soft); max-width: 100%; }
+    .copy span { overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
+    .copy span::before { content: "$ "; color: var(--faint); }
+    .copy button { flex: none; border: 0; background: #f0f0f0; border-radius: 8px; height: 30px; padding: 0 12px; font: 500 12px var(--sans); color: var(--soft); cursor: pointer; }
+    .copy button:hover { background: #e6e6e6; }
+
+    .shot { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 10px; }
+    .shot img { border-radius: 10px; border: 1px solid #ededed; }
+    .caption { text-align: center; color: var(--faint); font-size: 13px; margin: 12px 0 0; }
+
+    /* Headings */
+    h2 { font-weight: 400; font-size: clamp(30px, 4vw, 42px); line-height: 1.1; letter-spacing: -.04em; margin: 0; color: var(--faint); }
+    h2 b { font-weight: 400; color: var(--ink); }
+    h3 { font-weight: 400; font-size: 32px; line-height: 1.15; letter-spacing: -.03em; margin: 0; }
+    .lead { color: var(--muted); font-size: 17px; line-height: 1.6; letter-spacing: -.01em; max-width: 640px; margin: 14px auto 0; }
+    .eyebrow { color: var(--amber-ink); font-size: 14px; font-weight: 500; margin: 0 0 10px; }
+    .section-head { text-align: center; padding: 104px 0 40px; }
+
+    /* Stack */
+    .stack { padding: 88px 0 0; text-align: center; }
+    .marks { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px 40px; margin: 36px auto 0; max-width: 1000px; }
+    .marks span { font-size: 22px; font-weight: 600; letter-spacing: -.03em; color: #a1a1a1; }
+
+    /* Feature board */
+    .board { background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+    .row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 64px; align-items: center; padding: 64px 56px; }
+    .board > * + * { border-top: 1px solid var(--line); }
+    .row.flip { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+    .row.flip .text { order: 2; }
+    .text > p:not(.eyebrow) { color: var(--muted); font-size: 17px; line-height: 1.6; letter-spacing: -.01em; margin: 16px 0 0; }
+    .checks { list-style: none; padding: 0; margin: 24px 0 0; display: grid; gap: 12px; }
+    .checks li { display: flex; gap: 12px; align-items: flex-start; color: var(--soft); font-size: 15px; }
+    .checks li::before { content: ""; flex: none; width: 20px; height: 20px; margin-top: 1px; border-radius: 6px; background: var(--amber-soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M6 10.5l2.6 2.6L14 7.5' fill='none' stroke='%23d08a1f' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/20px no-repeat; }
+    .row .shot { padding: 8px; border-radius: 14px; background: #f7f7f7; }
+    .row .shot img { border-radius: 8px; }
+    .center { padding: 72px 56px; text-align: center; }
+    .center > p:not(.eyebrow) { color: var(--muted); font-size: 17px; line-height: 1.6; max-width: 640px; margin: 16px auto 0; }
+    .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; max-width: 920px; margin: 36px auto 0; text-align: left; }
+    .tile { border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; background: #fcfcfc; }
+    .tile b { display: block; font-weight: 500; font-size: 15px; color: var(--amber-ink); }
+    .tile span { display: block; color: var(--muted); font-size: 14px; margin-top: 4px; }
+
+    /* Stats */
+    .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: #ebebeb; border-radius: 16px; margin-top: 16px; }
+    .stat { padding: 40px 44px; }
+    .stat + .stat { border-left: 1px solid #dcdcdc; }
+    .stat b { display: block; font-weight: 400; font-size: clamp(44px, 6vw, 72px); line-height: 1; letter-spacing: -.05em; }
+    .stat span { display: block; color: var(--muted); font-size: 15px; margin-top: 14px; max-width: 280px; }
+
+    /* MCP */
+    .mcp { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 56px; align-items: start; }
+    .tools { margin: 28px 0 22px; border-top: 1px solid var(--line); }
+    .tools div { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+    .tools code { font-size: 13px; color: var(--ink); }
+    .tools span { color: var(--muted); }
+    .term { background: var(--dark); color: #d4d4d4; border-radius: 14px; overflow: hidden; }
+    .term .bar { display: flex; align-items: center; gap: 7px; padding: 12px 16px; border-bottom: 1px solid #2a2a2a; color: #8a8a8a; font: 12px var(--mono); }
+    .term .bar i { width: 11px; height: 11px; border-radius: 50%; background: #3a3a3a; }
+    .term .bar em { margin-left: 8px; font-style: normal; }
+    .term pre { margin: 0; padding: 20px 22px; font-size: 13.5px; line-height: 1.7; overflow-x: auto; }
+    .c { color: #7a7a7a; }
+    .k { color: #f4aa41; }
+    .s { color: #a8d5a2; }
+    .p { color: #8fb8ff; }
+
+    /* Table */
+    .table { background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow-x: auto; }
+    table { width: 100%; min-width: 720px; border-collapse: collapse; font-size: 15px; }
+    th, td { text-align: left; padding: 18px 24px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { font-weight: 500; color: var(--faint); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+    td:first-child { font-weight: 500; white-space: nowrap; color: var(--ink); }
+    td { color: var(--muted); line-height: 1.55; }
+    tr:last-child td { border-bottom: 0; }
+
+    /* FAQ */
+    .faq { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 64px; padding-top: 120px; }
+    .faq h2 { color: var(--ink); }
+    .faq .lead { margin-left: 0; }
+    .ask { margin-top: 32px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 22px; max-width: 360px; }
+    .ask b { font-weight: 500; }
+    .ask p { color: var(--muted); font-size: 14px; margin: 6px 0 16px; }
+    details { border-bottom: 1px solid #e0e0e0; }
+    summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; gap: 16px; padding: 20px 0; font-size: 17px; letter-spacing: -.01em; }
+    summary::-webkit-details-marker { display: none; }
+    summary::after { content: "+"; color: var(--amber-ink); font-size: 22px; line-height: 1; transition: transform .2s; }
+    details[open] summary::after { transform: rotate(45deg); }
+    details p { color: var(--muted); margin: -6px 0 20px; line-height: 1.6; max-width: 680px; }
+    details a { color: var(--amber-ink); }
+
+    /* CTA */
+    .cta { margin-top: 120px; background: var(--dark); border-radius: 20px; padding: 88px 24px; text-align: center; color: #fff; }
+    .cta img { width: 56px; height: 56px; margin: 0 auto 22px; }
+    .cta h2 { color: #fff; }
+    .cta > p { color: #9a9a9a; margin: 14px auto 28px; font-size: 17px; }
+    .cta .copy { background: #232323; border-color: #333; color: #cfcfcf; }
+    .cta .copy button { background: #333; color: #ddd; }
+    .cta .copy button:hover { background: #3d3d3d; }
+
+    /* Footer */
+    footer.wrap { padding-top: 72px; padding-bottom: 48px; }
+    .foot { display: grid; grid-template-columns: 1.4fr repeat(3, minmax(0, 1fr)); gap: 32px; }
+    .foot p { color: var(--muted); font-size: 14px; max-width: 300px; margin: 14px 0 0; }
+    .foot h4 { font-weight: 500; font-size: 12px; color: var(--faint); text-transform: uppercase; letter-spacing: .06em; margin: 6px 0 14px; }
+    .foot div > a:not(.brand) { display: block; color: var(--soft); font-size: 14px; text-decoration: none; padding: 4px 0; }
+    .foot div > a:not(.brand):hover { color: var(--ink); }
+    .legal { margin-top: 56px; padding-top: 24px; border-top: 1px solid #e3e3e3; color: var(--faint); font-size: 13px; }
+
+    @media (max-width: 980px) {
+      .links { display: none; }
+      .row, .row.flip, .mcp, .faq { grid-template-columns: minmax(0, 1fr); gap: 36px; }
+      .row.flip .text { order: 0; }
+      .row, .center { padding: 44px 24px; }
+      .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .foot { grid-template-columns: 1fr 1fr; }
+      .section-head { padding-top: 80px; }
+      .faq { padding-top: 88px; }
+    }
+    @media (max-width: 640px) {
+      .wrap { padding-left: 16px; padding-right: 16px; }
+      .marks { gap: 10px 24px; }
+      .marks span { font-size: 18px; }
+      .nav-cta .btn:not(.dark) { display: none; }
+      .hero { padding-top: 48px; }
+      .hero .sub { font-size: 17px; }
+      .shot { padding: 6px; border-radius: 12px; }
+      .shot img { border-radius: 7px; }
+      h3 { font-size: 27px; }
+      .tiles, .stats { grid-template-columns: minmax(0, 1fr); }
+      .stat + .stat { border-left: 0; border-top: 1px solid #dcdcdc; }
+      .stat { padding: 28px; }
+      .tools div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+      .cta { padding: 64px 18px; margin-top: 88px; }
+      .copy { font-size: 13px; }
+      footer.wrap { padding-top: 56px; padding-bottom: 40px; }
+    }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <header class="top">
-      <a class="brand" href="./"><img src="logo.svg" alt="" width="40" height="40">webpprof</a>
-      <nav>
+  <header class="nav">
+    <div class="wrap">
+      <a class="brand" href="./"><img src="logo.svg" alt="" width="28" height="28">webpprof</a>
+      <nav class="links" aria-label="Main">
+        <a href="#features">Features</a>
         <a href="#mcp">MCP</a>
-        <a href="#integrations">Integrations</a>
+        <a href="#start">Quick start</a>
+        <a href="#compare">Compare</a>
         <a href="#faq">FAQ</a>
-        <a href="https://pkg.go.dev/github.com/levskiy0/webpprof">Docs</a>
-        <a class="gh" href="https://github.com/levskiy0/webpprof">GitHub</a>
       </nav>
-    </header>
-
-    <div class="hero">
-      <h1>The Laravel Telescope-like request profiler for Go, with an <em>MCP server</em></h1>
-      <p>webpprof shows every SQL query, possible N+1, cache operation, job, log, mail and outgoing HTTP call behind one request in a live local web UI. Claude Code, Cursor and Codex can read the same timeline over MCP.</p>
-      <div class="cta">
-        <a class="btn primary" href="https://github.com/levskiy0/webpprof#getting-started">Get started</a>
-        <a class="btn" href="https://github.com/levskiy0/webpprof">Star on GitHub</a>
+      <div class="nav-cta">
+        <a class="btn sm" href="https://github.com/levskiy0/webpprof">
+          <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+          GitHub
+        </a>
+        <a class="btn sm dark" href="https://github.com/levskiy0/webpprof#getting-started">Get started</a>
       </div>
-      <div class="install">go get github.com/levskiy0/webpprof@latest</div>
     </div>
+  </header>
 
-    <div class="demo">
-      <img src="webpprof-demo.gif" width="1100" height="653" alt="webpprof showing live HTTP requests, a possible N+1 query finding, the request timeline and SQL query details">
-    </div>
-  </div>
+  <main>
+    <section class="wrap hero">
+      <h1>The request profiler for&nbsp;Go</h1>
+      <p class="sub">Every SQL query, N+1, cache call, job and log behind one request, in a local web UI in the spirit of Laravel Telescope. Your AI agent reads the same data over MCP.</p>
+      <div class="ctas">
+        <a class="btn amber" href="https://github.com/levskiy0/webpprof#getting-started">Get started</a>
+        <a class="btn" href="https://github.com/levskiy0/webpprof/tree/main/docs">Read the docs</a>
+      </div>
+      <div class="copy"><span>go get github.com/levskiy0/webpprof@latest</span><button type="button" data-copy="go get github.com/levskiy0/webpprof@latest">Copy</button></div>
+    </section>
 
-  <section>
     <div class="wrap">
-      <h2>Why is this endpoint slow?</h2>
-      <p class="lead">pprof tells you where the process burns CPU. webpprof tells you what one request did, in order, with the evidence attached.</p>
-      <div class="grid">
-        <div class="card"><h3>N+1 query detection</h3><p>Repeated query fingerprints become a "Possible N+1" finding with the SQL, the count and the calling line of Go code.</p></div>
-        <div class="card"><h3>Request timeline</h3><p>A waterfall of SQL, cache, HTTP calls, logs and middleware with the critical path and the bottleneck highlighted.</p></div>
-        <div class="card"><h3>SQL profiler</h3><p>Every query with duration, rows, callsite, optional EXPLAIN, and a Go replay skeleton.</p></div>
-        <div class="card"><h3>Debug toolbar for the backend</h3><p>Headers, bodies, raw HTTP and ready-to-run cURL for each captured request.</p></div>
-        <div class="card"><h3>Jobs, mail and schedules</h3><p>Background work becomes its own execution root, with nested queries and logs.</p></div>
-        <div class="card"><h3>No infrastructure</h3><p>Runs inside your app. No collector, no Docker stack, no database. Bounded memory with optional SQLite.</p></div>
+      <div class="shot">
+        <img src="images/timeline.webp" width="2720" height="1700" alt="webpprof request timeline for GET /api/orders/recent: SQL and cache operations on a waterfall with the request window and critical path">
       </div>
+      <p class="caption">One request from a demo bookstore API, opened on the Timeline tab.</p>
     </div>
-  </section>
 
-  <section id="mcp">
-    <div class="wrap two">
-      <div>
-        <h2>Let your AI agent debug your Go API</h2>
-        <p class="lead">The read-only <code>webpprof-mcp</code> server lets Claude Code, Cursor, Codex and any MCP client list captured requests, wait for the one it just reproduced, read the automatic findings and timeline, and verify its own fix.</p>
-        <p class="lead">Ask it: "Reproduce the slow <code>/api/orders</code> call, find out why it is slow, fix it, and show the before and after timings."</p>
-        <p><a href="https://github.com/levskiy0/webpprof/blob/main/docs/mcp.md">MCP setup, tools and security →</a></p>
-      </div>
-      <div>
-<pre>go install github.com/levskiy0/webpprof/cmd/webpprof-mcp@latest
-
-claude mcp add webpprof \
-  -e WEBPPROF_TOKEN="$WEBPPROF_TOKEN" \
-  -- webpprof-mcp --url http://127.0.0.1:6061/debug/webpprof/</pre>
-<pre>// Cursor: .cursor/mcp.json
-{
-  "mcpServers": {
-    "webpprof": {
-      "command": "webpprof-mcp",
-      "args": ["--url", "http://127.0.0.1:6061/debug/webpprof/"],
-      "env": { "WEBPPROF_TOKEN": "your-development-token" }
-    }
-  }
-}</pre>
-      </div>
-    </div>
-  </section>
-
-  <section>
-    <div class="wrap two">
-      <div>
-        <h2>Three lines to start</h2>
-        <p class="lead">Start a private profiler, wrap your handler, and pass <code>r.Context()</code> to your database, cache, logger and HTTP client. Open <code>http://127.0.0.1:6061/debug/webpprof/</code>.</p>
-      </div>
-<pre>profiler, err := webpprof.Start("127.0.0.1:6061",
-    webpprof.WithToken(os.Getenv("WEBPPROF_TOKEN")))
-if err != nil {
-    return err
-}
-defer profiler.Shutdown(context.Background())
-
-handler := webpprofhttp.MiddlewareWith(profiler, app)</pre>
-    </div>
-  </section>
-
-  <section id="integrations">
-    <div class="wrap">
-      <h2>Works with your stack</h2>
+    <section class="wrap stack" id="integrations">
+      <h2>Works with <b>the Go stack you already have</b></h2>
       <p class="lead">Each third-party integration is its own Go module, so you only download what you use.</p>
-      <div class="tags">
-        <span class="tag">net/http</span><span class="tag">Gin</span><span class="tag">Chi</span><span class="tag">Echo</span><span class="tag">Fiber</span><span class="tag">gRPC</span>
-        <span class="tag">database/sql</span><span class="tag">pgx</span><span class="tag">GORM</span><span class="tag">Bun</span><span class="tag">SQLite</span>
-        <span class="tag">go-redis</span><span class="tag">go-cache</span><span class="tag">Asynq</span><span class="tag">go-queue</span><span class="tag">NATS</span><span class="tag">kafka-go</span>
-        <span class="tag">slog</span><span class="tag">Zap</span><span class="tag">zerolog</span><span class="tag">go-mail</span><span class="tag">OpenTelemetry</span>
+      <div class="marks">
+        <span>net/http</span><span>Gin</span><span>Echo</span><span>Fiber</span><span>Chi</span><span>gRPC</span>
+        <span>database/sql</span><span>pgx</span><span>GORM</span><span>Bun</span><span>go-redis</span><span>Asynq</span>
+        <span>NATS</span><span>Kafka</span><span>slog</span><span>Zap</span><span>zerolog</span><span>OpenTelemetry</span>
+      </div>
+    </section>
+
+    <section class="wrap" id="features">
+      <div class="section-head">
+        <h2>Everything <b>a debug toolbar does</b>,<br>for the backend</h2>
+        <p class="lead">Each captured request keeps its queries, cache calls, outgoing HTTP, logs and failures together, in the order they happened.</p>
+      </div>
+
+      <div class="board">
+        <div class="row">
+          <div class="text">
+            <p class="eyebrow">Automatic findings</p>
+            <h3>Catch the N+1 before your users do</h3>
+            <p>webpprof groups repeated query fingerprints and flags them with the SQL, the count, and <span class="hl">what to try instead</span>. Cache misses, slow queries and failed calls get the same treatment.</p>
+            <ul class="checks">
+              <li>Possible N+1 with the calling line of Go code</li>
+              <li>Slow query, cache miss rate and error findings</li>
+              <li>Works with database/sql, pgx, GORM and Bun</li>
+            </ul>
+          </div>
+          <div class="shot"><img src="images/findings.webp" width="1504" height="546" loading="lazy" alt="Findings tab: two possible N+1 queries repeated 15 times and a 100 percent cache miss rate"></div>
+        </div>
+
+        <div class="row flip">
+          <div class="text">
+            <p class="eyebrow">Live capture</p>
+            <h3>Every request, as it happens</h3>
+            <p>Hit an endpoint and it appears with its status and duration. <span class="hl">Open it to see what it did</span>: queries, cache, logs, outgoing HTTP, mail and the response.</p>
+            <ul class="checks">
+              <li>Headers, bodies, raw HTTP and a ready cURL command</li>
+              <li>Jobs and schedules recorded as their own roots</li>
+              <li>Search and filter by status, duration, path and tags</li>
+            </ul>
+          </div>
+          <div class="shot"><img src="images/requests.webp" width="1510" height="952" loading="lazy" alt="Requests list with methods, paths, status codes and durations, including a 502 from /api/inventory/sync"></div>
+        </div>
+
+        <div class="row">
+          <div class="text">
+            <p class="eyebrow">SQL profiler</p>
+            <h3>Every query, with the line that ran it</h3>
+            <p>Duration, connection, database and <span class="hl">the callsite in your code</span>, linked back to the request that triggered it.</p>
+            <ul class="checks">
+              <li>Optional plain EXPLAIN for eligible queries</li>
+              <li>A Go replay skeleton you can paste into a test</li>
+              <li>Bind argument values are never stored</li>
+            </ul>
+          </div>
+          <div class="shot"><img src="images/query.webp" width="1510" height="1318" loading="lazy" alt="Query details: connection, driver, duration, callsite main.go:171 and the parent request"></div>
+        </div>
+
+        <div class="center">
+          <p class="eyebrow">Local and private</p>
+          <h3>Runs inside your app. Nothing leaves your machine.</h3>
+          <p>No collector, no Docker stack, no account. webpprof keeps <span class="hl">a bounded window of events in memory</span>, or in SQLite when you want them to survive a restart.</p>
+          <div class="tiles">
+            <div class="tile"><b>Token protected</b><span>Without a token or an explicit opt-in, the API stays closed.</span></div>
+            <div class="tile"><b>Bounded memory</b><span>Old events drop out of a fixed-size window.</span></div>
+            <div class="tile"><b>Optional SQLite</b><span>Keep captures across restarts.</span></div>
+            <div class="tile"><b>Sampling</b><span>Record a share of requests on busy services.</span></div>
+            <div class="tile"><b>Redaction</b><span>Common secrets in headers and payloads are masked.</span></div>
+            <div class="tile"><b>Read-only MCP</b><span>Agents read captures and never change them.</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="stats">
+        <div class="stat"><b>3.89 µs</b><span>to record an event in memory, measured with the included benchmark</span></div>
+        <div class="stat"><b>18</b><span>optional integration modules for routers, databases, queues and loggers</span></div>
+        <div class="stat"><b>0</b><span>extra services to run besides your own app</span></div>
+      </div>
+    </section>
+
+    <section class="wrap" id="mcp">
+      <div class="section-head">
+        <h2>Built for <b>AI coding agents</b></h2>
+        <p class="lead">Claude Code, Cursor, Codex and any MCP client can read what your Go app just did, instead of guessing from the code.</p>
+      </div>
+      <div class="mcp">
+        <div class="text">
+          <p class="eyebrow">webpprof-mcp</p>
+          <h3>Let the agent reproduce, measure and verify</h3>
+          <p>Ask it to call the slow endpoint, wait for the captured request, read the findings and timeline, fix the code, and compare the timings before and after.</p>
+          <div class="tools">
+            <div><code>webpprof_status</code><span>Connection, capacity, retention and sampling</span></div>
+            <div><code>webpprof_list_requests</code><span>Recent requests, filtered by path, status or duration</span></div>
+            <div><code>webpprof_wait_for_request</code><span>Wait for the request the agent just triggered</span></div>
+            <div><code>webpprof_inspect_request</code><span>Findings, event counts and the correlated timeline</span></div>
+            <div><code>webpprof_search_events</code><span>Search queries, logs and errors across captures</span></div>
+            <div><code>webpprof_inspect_event</code><span>One job, schedule or task with its children</span></div>
+          </div>
+          <a class="hl" href="https://github.com/levskiy0/webpprof/blob/main/docs/mcp.md">MCP setup, tools and security →</a>
+        </div>
+        <div class="term">
+          <div class="bar"><i></i><i></i><i></i><em>terminal</em></div>
+<pre><span class="c"># install the read-only MCP server</span>
+go install github.com/levskiy0/webpprof/cmd/webpprof-mcp@latest
+
+<span class="c"># register it with Claude Code</span>
+claude mcp add webpprof \
+  -e WEBPPROF_TOKEN=<span class="s">"$WEBPPROF_TOKEN"</span> \
+  -- webpprof-mcp --url <span class="s">http://127.0.0.1:6061/debug/webpprof/</span>
+
+<span class="c"># or use the container image on Docker Desktop</span>
+docker run -i --rm -e WEBPPROF_TOKEN \
+  <span class="p">ghcr.io/levskiy0/webpprof-mcp:latest</span>
+
+<span class="c"># then ask:</span>
+<span class="k">&gt;</span> Reproduce the slow /api/orders call, find out why
+  it is slow, fix it, and show the timings before and after.</pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap" id="start">
+      <div class="section-head">
+        <h2>Add it in <b>a few lines</b></h2>
+        <p class="lead">Start a private profiler, wrap your handler, and pass <code>r.Context()</code> to your database, cache, logger and HTTP client.</p>
+      </div>
+      <div class="term" style="max-width:820px;margin:0 auto">
+        <div class="bar"><i></i><i></i><i></i><em>main.go</em></div>
+<pre>profiler, err := webpprof.<span class="p">Start</span>(<span class="s">"127.0.0.1:6061"</span>,
+    webpprof.<span class="p">WithToken</span>(os.<span class="p">Getenv</span>(<span class="s">"WEBPPROF_TOKEN"</span>)))
+<span class="k">if</span> err != <span class="k">nil</span> {
+    <span class="k">return</span> err
+}
+<span class="k">defer</span> profiler.<span class="p">Shutdown</span>(context.<span class="p">Background</span>())
+
+handler := webpprofhttp.<span class="p">MiddlewareWith</span>(profiler, app)
+
+<span class="c">// open http://127.0.0.1:6061/debug/webpprof/</span></pre>
+      </div>
+    </section>
+
+    <section class="wrap" id="compare">
+      <div class="section-head">
+        <h2>How webpprof <b>compares</b></h2>
+        <p class="lead">It does not replace your profiler or your tracing. It answers a narrower question: what did this one request do?</p>
+      </div>
+      <div class="table">
+        <table>
+          <tr><th>Tool</th><th>Best for</th><th>Difference from webpprof</th></tr>
+          <tr><td>pprof</td><td>CPU, heap and goroutine profiles</td><td>Shows where the process spends resources, not which queries and calls one request made. Use both.</td></tr>
+          <tr><td>OpenTelemetry + Jaeger</td><td>Distributed tracing across services</td><td>Needs a collector and a backend. webpprof runs in-process and can convert OTel spans into its timeline.</td></tr>
+          <tr><td>Production APM</td><td>Long-term monitoring and alerting</td><td>Hosted and sampled. webpprof keeps a bounded local capture for development and short investigations.</td></tr>
+          <tr><td>Debug bars and inspectors</td><td>Viewing requests and responses</td><td>webpprof also correlates SQL, cache, jobs, logs and outgoing calls, detects N+1 queries, and talks MCP.</td></tr>
+        </table>
+      </div>
+    </section>
+
+    <section class="wrap faq" id="faq">
+      <div>
+        <h2>Frequently asked questions</h2>
+        <p class="lead">Short answers here. The <a class="hl" href="https://github.com/levskiy0/webpprof/tree/main/docs">docs</a> have the long ones.</p>
+        <div class="ask">
+          <b>Still have a question?</b>
+          <p>Open an issue on GitHub. Bug reports and integration requests are welcome.</p>
+          <a class="btn sm dark" href="https://github.com/levskiy0/webpprof/issues/new/choose">Ask on GitHub</a>
+        </div>
+      </div>
+      <div>
+        <details open><summary>Is there a Laravel Telescope for Go?</summary><p>webpprof follows the same idea: a local dashboard that records requests, SQL queries, cache operations, jobs, mail, logs and exceptions, and links them to the request that caused them. It works with net/http, Gin, Chi, Echo, Fiber and gRPC.</p></details>
+        <details><summary>How do I find N+1 queries in a Go application?</summary><p>Wrap your database driver or ORM (database/sql, pgx, GORM or Bun) with the matching webpprof profiler. Each request then shows repeated query fingerprints as a "Possible N+1" finding with the SQL and the calling line.</p></details>
+        <details><summary>Can Claude Code or Cursor debug my Go API?</summary><p>Yes. Install webpprof-mcp, register it as an MCP server, and the agent can list captured requests, wait for the one it reproduced, and read the findings and timeline. The tools are read-only.</p></details>
+        <details><summary>How is webpprof different from pprof?</summary><p>pprof shows where a process spends CPU and memory. webpprof shows what one HTTP request did: its SQL, cache, outgoing calls, logs and failures, with automatic findings. The two complement each other.</p></details>
+        <details><summary>Is it safe to run in production?</summary><p>webpprof is built for development and short diagnostic sessions. On a shared environment, bind it to loopback or a private network, always set a token, and read the <a href="https://github.com/levskiy0/webpprof/blob/main/docs/security.md">security guide</a>.</p></details>
+      </div>
+    </section>
+
+    <section class="wrap">
+      <div class="cta">
+        <img src="logo.svg" alt="" width="56" height="56">
+        <h2>Find out why that endpoint is slow</h2>
+        <p>Free and open source under the MIT License.</p>
+        <div class="ctas"><a class="btn amber" href="https://github.com/levskiy0/webpprof#getting-started">Get started</a></div>
+        <div class="copy"><span>go get github.com/levskiy0/webpprof@latest</span><button type="button" data-copy="go get github.com/levskiy0/webpprof@latest">Copy</button></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap">
+    <div class="foot">
+      <div>
+        <a class="brand" href="./"><img src="logo.svg" alt="" width="28" height="28">webpprof</a>
+        <p>An open-source request profiler and debug toolbar for Go, with an MCP server for AI coding agents.</p>
+      </div>
+      <div>
+        <h4>Product</h4>
+        <a href="#features">Features</a>
+        <a href="#mcp">MCP server</a>
+        <a href="#integrations">Integrations</a>
+        <a href="https://github.com/levskiy0/webpprof/blob/main/CHANGELOG.md">Changelog</a>
+      </div>
+      <div>
+        <h4>Docs</h4>
+        <a href="https://github.com/levskiy0/webpprof#getting-started">Getting started</a>
+        <a href="https://github.com/levskiy0/webpprof/blob/main/docs/mcp.md">MCP guide</a>
+        <a href="https://github.com/levskiy0/webpprof/blob/main/docs/security.md">Security</a>
+        <a href="https://pkg.go.dev/github.com/levskiy0/webpprof">pkg.go.dev</a>
+      </div>
+      <div>
+        <h4>Community</h4>
+        <a href="https://github.com/levskiy0/webpprof">GitHub</a>
+        <a href="https://github.com/levskiy0/webpprof/issues">Issues</a>
+        <a href="https://github.com/levskiy0/webpprof/blob/main/CONTRIBUTING.md">Contributing</a>
       </div>
     </div>
-  </section>
-
-  <section>
-    <div class="wrap">
-      <h2>How it compares</h2>
-      <div class="table-scroll"><table>
-        <tr><th>Tool</th><th>Best for</th><th>Difference from webpprof</th></tr>
-        <tr><td>pprof</td><td>CPU, heap and goroutine profiles</td><td>Shows where the process spends resources, not which queries and calls one request made. Use both.</td></tr>
-        <tr><td>OpenTelemetry with Jaeger or Tempo</td><td>Distributed tracing across services</td><td>Needs a collector and a backend. webpprof runs in-process and can convert OTel spans into its timeline.</td></tr>
-        <tr><td>Production APM</td><td>Long-term monitoring and alerting</td><td>Hosted and sampled. webpprof keeps a bounded local capture for development and short investigations.</td></tr>
-        <tr><td>Request inspectors and debug bars</td><td>Viewing requests and responses</td><td>webpprof also correlates SQL, cache, jobs, logs and outgoing calls, detects N+1 queries, and talks MCP.</td></tr>
-      </table></div>
-    </div>
-  </section>
-
-  <section id="faq">
-    <div class="wrap">
-      <h2>FAQ</h2>
-      <details open><summary>Is there a Laravel Telescope for Go?</summary><p>webpprof follows the same idea: a local dashboard that records requests, SQL queries, cache operations, jobs, mail, logs and exceptions, and links them to the request that caused them. It works with net/http, Gin, Chi, Echo, Fiber and gRPC.</p></details>
-      <details><summary>How do I find N+1 queries in a Go application?</summary><p>Wrap your database driver or ORM (database/sql, pgx, GORM or Bun) with the matching webpprof profiler. Each request then shows repeated query fingerprints as a "Possible N+1" finding with the SQL and the calling line.</p></details>
-      <details><summary>Can Claude Code or Cursor debug my Go API?</summary><p>Yes. Install webpprof-mcp, register it as an MCP server, and the agent can list captured requests, wait for the one it reproduced, and read the findings and timeline. The tools are read-only.</p></details>
-      <details><summary>How is webpprof different from pprof?</summary><p>pprof shows where a process spends CPU and memory. webpprof shows what one HTTP request did: its SQL, cache, outgoing calls, logs and failures, with automatic findings. The two complement each other.</p></details>
-      <details><summary>Is it safe to run in production?</summary><p>webpprof is built for development and short diagnostic sessions. On a shared environment, bind it to loopback or a private network, always set a token, and read the <a href="https://github.com/levskiy0/webpprof/blob/main/docs/security.md">security guide</a>.</p></details>
-    </div>
-  </section>
-
-  <footer>
-    <div class="wrap">
-      webpprof is open source under the MIT License ·
-      <a href="https://github.com/levskiy0/webpprof">GitHub</a> ·
-      <a href="https://pkg.go.dev/github.com/levskiy0/webpprof">pkg.go.dev</a> ·
-      <a href="https://github.com/levskiy0/webpprof/blob/main/CHANGELOG.md">Changelog</a>
-    </div>
+    <div class="legal">MIT License. The Go gopher was designed by Renée French.</div>
   </footer>
+
+  <script>
+    document.querySelectorAll('[data-copy]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        navigator.clipboard.writeText(b.dataset.copy).then(function () {
+          b.textContent = 'Copied';
+          setTimeout(function () { b.textContent = 'Copy'; }, 1500);
+        });
+      });
+    });
+  </script>
 </body>
 </html>
