@@ -23,8 +23,20 @@ Root release with documentation only, plus `cmd/webpprof-mcp` v0.6.0.
 
 - Rewrite the README and MCP guide with a demo recording, Claude Code, Cursor,
   and container setup, a comparison with pprof, tracing, and APMs, and an FAQ.
-- Build, test, and scan for vulnerabilities in CI with the latest stable Go
-  release; `go.mod` keeps Go 1.25.13 as the minimum for consumers.
+- Build, test, and scan for vulnerabilities in CI with the newest patched
+  Go 1.26 release and govulncheck v1.11.0; the root `go.mod` keeps Go 1.25.13
+  as the minimum for consumers.
+
+### Security
+
+- Update `golang.org/x/net` to v0.64.0 in `profiler/echo` v0.4.0,
+  `profiler/gin` v0.4.0, and `profiler/grpc` v0.4.0 for HTTP/2 server
+  vulnerabilities (GO-2026-6612, GO-2026-6617, GO-2026-7052, and others).
+  `golang.org/x/net` v0.64.0 requires Go 1.26, so these three modules now
+  require Go 1.26.
+- Update `github.com/andybalholm/brotli` to v1.2.7 and
+  `github.com/klauspost/compress` to v1.20.2 in `profiler/fiber` v0.3.2, and
+  `github.com/klauspost/compress` to v1.20.2 in `profiler/kafka` v0.3.3.
 
 ## 0.6.1 - 2026-08-25
 
