@@ -174,19 +174,8 @@
     .copy.done { color: var(--green); }
 
     /* Showcase */
-    .show { width: min(1200px, 100% - 40px); margin: 40px auto 0; }
-    .stage {
-      position: relative; aspect-ratio: 16 / 9.2; border-radius: 26px; overflow: hidden; border: 1px solid var(--line);
-      background:
-        radial-gradient(48% 60% at 18% 22%, rgba(76,82,230,.85), transparent 70%),
-        radial-gradient(42% 55% at 86% 18%, rgba(31,182,201,.75), transparent 70%),
-        radial-gradient(36% 40% at 72% 92%, rgba(245,170,65,.55), transparent 70%),
-        radial-gradient(50% 60% at 28% 96%, rgba(150,70,220,.55), transparent 70%),
-        #0b1022;
-      box-shadow: 0 40px 120px -40px rgba(76,82,230,.5);
-    }
-    .stage::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, transparent 70%, rgba(8,8,10,.55)); }
-    .window { position: absolute; left: 6%; right: 6%; top: 7.5%; border-radius: 12px; overflow: hidden; background: #f4f5f7; box-shadow: 0 0 0 1px rgba(0,0,0,.25), 0 30px 80px -10px rgba(0,0,0,.6); }
+    .show { width: min(1100px, 100% - 40px); margin: 48px auto 0; }
+    .window { border-radius: 12px; overflow: hidden; background: #f4f5f7; box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 40px 100px -30px rgba(0,0,0,.85); }
     .chrome { display: flex; align-items: center; gap: 7px; height: 36px; padding: 0 14px; background: #e9eaee; border-bottom: 1px solid #d9dbe0; }
     .chrome i { width: 11px; height: 11px; border-radius: 50%; background: #ff5f57; }
     .chrome i:nth-child(2) { background: #febc2e; }
@@ -305,9 +294,7 @@
       .cmd { grid-template-columns: minmax(0, 1fr) auto; padding-left: 14px; }
       .cmd span { grid-column: 1 / -1; margin-bottom: -8px; color: var(--faint); font-size: 12.5px; }
       .seg button { padding: 7px 11px; font-size: 13.5px; }
-      .stage { aspect-ratio: 4 / 3.3; border-radius: 18px; }
-      .window { left: 5%; right: auto; width: 150%; top: 9%; border-radius: 9px; }
-      .show { overflow: hidden; border-radius: 18px; }
+      .window { border-radius: 9px; }
       .chrome { height: 26px; padding: 0 10px; gap: 5px; }
       .chrome i { width: 8px; height: 8px; }
       .chrome em { font-size: 10px; max-width: 220px; transform: none; margin-left: 30px; }
