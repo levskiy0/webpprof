@@ -1,27 +1,43 @@
-# webpprof — a Telescope-like request profiler and debug toolbar for Go
+# webpprof — Laravel Telescope-like request profiler, debug toolbar, and MCP server for Go
 
 [![Go Reference](https://pkg.go.dev/badge/github.com/levskiy0/webpprof.svg)](https://pkg.go.dev/github.com/levskiy0/webpprof)
 [![CI](https://github.com/levskiy0/webpprof/actions/workflows/ci.yml/badge.svg)](https://github.com/levskiy0/webpprof/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/levskiy0/webpprof?sort=semver)](https://github.com/levskiy0/webpprof/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-`webpprof` is a Telescope-like request profiler and debug toolbar for Go
-(Golang) web applications. It shows everything one HTTP request did — SQL
-queries, cache operations, background jobs, logs, mail, outgoing HTTP calls,
-middleware, and panics — in one searchable local UI.
+[Website](https://levskiy0.github.io/webpprof/) · [Documentation](docs/README.md) · [MCP server](docs/mcp.md) · [Changelog](CHANGELOG.md)
+
+`webpprof` is a request profiler and debug toolbar for Go (Golang) web
+applications, in the spirit of Laravel Telescope. It shows everything one HTTP
+request did — SQL queries, possible N+1 queries, cache operations, background
+jobs, logs, mail, outgoing HTTP calls, middleware, and panics — in one live,
+searchable local web UI.
+
+The bundled **MCP server** gives Claude Code, Cursor, Codex, and other AI coding
+agents the same view: an agent can reproduce a slow endpoint, read the captured
+timeline and automatic findings, and verify its own fix.
+
+![webpprof demo: live requests, N+1 query findings, request timeline, and SQL details](docs/images/webpprof-demo.gif)
 
 > **Early-stage:** webpprof is pre-v1. Public APIs and persisted capture formats
 > may change between minor releases, so pin a version and review the changelog
 > before upgrading.
 
-Use it to find why an endpoint is slow, inspect the SQL it executed, follow
-related operations through `context.Context`, and replay a captured HTTP request
-as cURL. webpprof runs inside the application and needs no external collector,
-Docker stack, or database.
+Use it to find why an endpoint is slow, catch N+1 queries before they reach
+production, inspect the SQL a handler executed, follow related operations
+through `context.Context`, and replay a captured HTTP request as cURL. webpprof
+runs inside the application and needs no external collector, Docker stack, or
+database.
 
 > webpprof is a development and diagnostic tool, not a long-term production
 > APM. Captures are bounded and kept in memory by default, with optional local
 > persistence for short investigations.
 
-![webpprof query details with a correlated request and highlighted SQL](docs/images/webpprof-query-details.png)
+## Contents
+
+- [Why webpprof?](#why-webpprof) · [Features](#features) · [Getting started](#getting-started)
+- [Debug with AI agents over MCP](#debug-with-ai-agents-over-mcp) · [Try it locally](#try-it-locally)
+- [Supported integrations](#supported-integrations) · [How it compares](#how-webpprof-compares) · [FAQ](#faq)
 
 ## Why webpprof?
 
@@ -30,6 +46,7 @@ adds a request-centric view for application debugging:
 
 - Why is this HTTP endpoint slow?
 - Which SQL queries, cache operations, and outgoing calls did it execute?
+- Does it run the same query once per row (N+1)?
 - Which logs, jobs, mail, and exceptions belong to it?
 - What happened before a panic or failed response?
 - Can an AI coding agent inspect the same captured timeline?
@@ -51,8 +68,8 @@ request profiler, SQL query profiler, debug toolbar, and observability dashboard
 - Search and filter live events by entity, duration, status, time, and tags.
 - Profile `net/http`, Gin, Chi, Echo, Fiber, gRPC, pgx, GORM, Bun,
   `database/sql`, Redis, queues, messaging, logging, mail, and OpenTelemetry.
-- Let Codex, Claude, Cursor, and other MCP clients inspect the profiler through
-  the separate read-only `webpprof-mcp` binary.
+- Let Claude Code, Cursor, Codex, and other MCP clients inspect the profiler
+  through the separate read-only `webpprof-mcp` server.
 
 ## Measured capture overhead
 
@@ -131,29 +148,33 @@ See [all integrations and setup examples](docs/integrations.md).
 
 ## Debug with AI agents over MCP
 
-`webpprof-mcp` is a separate process. It reads a running profiler through its
-private HTTP API and exposes bounded, read-only MCP tools over stdio:
+`webpprof-mcp` is a separate, read-only MCP server. It reads a running profiler
+through its private HTTP API and exposes bounded tools over stdio:
 
 ```text
-Codex / Claude / Cursor <-- MCP over stdio --> webpprof-mcp <-- HTTP --> Go application
+Claude Code / Cursor / Codex <-- MCP over stdio --> webpprof-mcp <-- HTTP --> Go application
 ```
 
-Installing the Go library does not install the MCP executable. Install its
-independent module from any directory:
+Installing the Go library does not install the MCP server. Install the binary
+from any directory:
 
 ```sh
 go install github.com/levskiy0/webpprof/cmd/webpprof-mcp@latest
 webpprof-mcp --version
 ```
 
-For a reproducible install, replace `@latest` with `@v0.5.0`.
-The executable is written to `GOBIN`, or `GOPATH/bin` when `GOBIN` is unset.
+Then register it with your agent. Set `WEBPPROF_TOKEN` to the token passed to
+`webpprof.WithToken`.
 
-The MCP command is versioned independently. Its versions are published as
-`cmd/webpprof-mcp/vX.Y.Z` Go module tags through `proxy.golang.org`, without a
-separate GitHub Release. Use `@latest` or pin an exact command version.
+**Claude Code**
 
-Register it in Codex:
+```sh
+claude mcp add webpprof \
+  -e WEBPPROF_TOKEN="$WEBPPROF_TOKEN" \
+  -- webpprof-mcp --url http://127.0.0.1:6061/debug/webpprof/
+```
+
+**Codex**
 
 ```sh
 codex mcp add webpprof \
@@ -161,10 +182,49 @@ codex mcp add webpprof \
   -- webpprof-mcp --url http://127.0.0.1:6061/debug/webpprof/
 ```
 
+**Cursor, Claude Desktop, Windsurf, and other JSON-configured clients**
+(for Cursor, `.cursor/mcp.json` in the project or `~/.cursor/mcp.json`):
+
+```json
+{
+  "mcpServers": {
+    "webpprof": {
+      "command": "webpprof-mcp",
+      "args": ["--url", "http://127.0.0.1:6061/debug/webpprof/"],
+      "env": { "WEBPPROF_TOKEN": "your-development-token" }
+    }
+  }
+}
+```
+
+Without Go on the machine, run the published container image instead. With
+Docker Desktop, `host.docker.internal` reaches a profiler bound to `127.0.0.1`
+on the host:
+
+```json
+{
+  "mcpServers": {
+    "webpprof": {
+      "command": "docker",
+      "args": ["run", "-i", "--rm", "-e", "WEBPPROF_TOKEN",
+               "ghcr.io/levskiy0/webpprof-mcp:latest",
+               "--url", "http://host.docker.internal:6061/debug/webpprof/"],
+      "env": { "WEBPPROF_TOKEN": "your-development-token" }
+    }
+  }
+}
+```
+
 The server provides tools to check status, list and wait for requests, inspect
-automatic findings, and search related events. Payloads, values, arguments, and
-stacks are omitted unless explicitly requested; tools never replay requests,
-clear events, or mutate the application.
+automatic findings, and search related events. A typical agent session is:
+"reproduce the slow `/api/orders` call, find out why it is slow, fix it, and
+show the before and after timings". Payloads, values, arguments, and stacks are
+omitted unless explicitly requested; tools never replay requests, clear events,
+or mutate the application.
+
+The repository also ships an agent skill,
+[`debug-go-with-webpprof`](skills/debug-go-with-webpprof/SKILL.md), that teaches
+an agent a disciplined trace-diagnosis and fix-verification workflow.
 
 See [MCP installation, client configuration, tools, and security](docs/mcp.md).
 
@@ -348,6 +408,42 @@ SQL, request bodies, mail, and stack traces even after automatic redaction.
 - [Custom dashboard widgets and metrics](docs/dashboard.md)
 - [Deployment and data security](docs/security.md)
 
+## How webpprof compares
+
+| Tool | Best for | Difference from webpprof |
+| --- | --- | --- |
+| `net/http/pprof`, `go tool pprof` | CPU, heap, goroutine, and lock profiles | Shows where the process spends CPU and memory, not which SQL, cache, and HTTP calls one request made. Use both. |
+| OpenTelemetry with Jaeger, Tempo, or Zipkin | Distributed tracing across services | Needs a collector and a tracing backend. webpprof runs in-process with no infrastructure and can convert OpenTelemetry spans into its request timeline. |
+| Production APM and continuous profilers | Long-term production monitoring and alerting | Hosted, sampled, and built for fleets. webpprof keeps a bounded local capture for development and short investigations. |
+| HTTP request inspectors and debug bars | Viewing incoming requests and responses | webpprof also correlates SQL, cache, jobs, logs, mail, and outgoing calls per request, detects N+1 queries, and exposes the data to AI agents over MCP. |
+
+## FAQ
+
+**Is there a Laravel Telescope for Go?**
+webpprof follows the same idea: a local dashboard that records requests,
+queries, cache operations, jobs, mail, logs, and exceptions, and links them to
+the request that caused them. It works with `net/http`, Gin, Chi, Echo, Fiber,
+and gRPC.
+
+**How do I find N+1 queries in a Go application?**
+Wrap your database driver or ORM (`database/sql`, pgx, GORM, or Bun) with the
+matching webpprof profiler. Each request then shows repeated query
+fingerprints as a "Possible N+1" finding with the SQL and the calling line.
+
+**Can Claude Code or Cursor debug my Go API?**
+Yes. Install `webpprof-mcp`, register it as an MCP server, and the agent can
+list captured requests, wait for the one it reproduced, and read the findings
+and timeline. The tools are read-only.
+
+**Is it safe to run in production?**
+webpprof is designed for development and short diagnostic sessions. If you
+enable it on a shared environment, bind it to loopback or a private network,
+always set a token, and review [Deployment and data security](docs/security.md).
+
+**What does it cost at runtime?**
+About 4 µs per recorded event in memory; see
+[measured capture overhead](#measured-capture-overhead).
+
 ## Documentation
 
 | Guide | Use it for |
@@ -360,6 +456,14 @@ SQL, request bodies, mail, and stack traces even after automatic redaction.
 | [Event reference](docs/event-reference.md) | Manual APIs, `Meta`, entity fields, and background work |
 | [SQL profiling](docs/sql-profiling.md) | Callsites, source links, EXPLAIN, and Go replay |
 | [Custom profilers](docs/custom-profilers.md) | Implementing an adapter for another dependency |
+
+## Contributing
+
+Bug reports, integration requests, and pull requests are welcome. Read
+[CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request, and report
+vulnerabilities privately as described in [SECURITY.md](SECURITY.md). If
+webpprof saved you a debugging session, a GitHub star helps other Go developers
+find it.
 
 ## Development
 

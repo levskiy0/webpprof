@@ -1,0 +1,41 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.levskiy0/webpprof",
+  "title": "webpprof: Go request profiler",
+  "description": "Debug Go apps from your agent: slow requests, SQL, N+1 queries, logs and failures from webpprof.",
+  "websiteUrl": "https://levskiy0.github.io/webpprof/",
+  "repository": {
+    "url": "https://github.com/levskiy0/webpprof",
+    "source": "github",
+    "subfolder": "cmd/webpprof-mcp"
+  },
+  "version": "0.6.0",
+  "packages": [
+    {
+      "registryType": "oci",
+      "identifier": "ghcr.io/levskiy0/webpprof-mcp:0.6.0",
+      "runtimeHint": "docker",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "named",
+          "name": "--url",
+          "description": "webpprof base URL. Inside Docker, host.docker.internal reaches a profiler bound to 127.0.0.1 on the host.",
+          "format": "string",
+          "default": "http://host.docker.internal:6061/debug/webpprof/"
+        }
+      ],
+      "environmentVariables": [
+        {
+          "name": "WEBPPROF_TOKEN",
+          "description": "Token configured with webpprof.WithToken in the Go application.",
+          "isRequired": true,
+          "isSecret": true,
+          "format": "string"
+        }
+      ]
+    }
+  ]
+}

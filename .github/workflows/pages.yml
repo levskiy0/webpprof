@@ -1,0 +1,44 @@
+name: Pages
+
+# Publishes the project landing page (site/) to
+# https://levskiy0.github.io/webpprof/ with the README demo and preview images.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "site/**"
+      - "docs/images/**"
+      - "ui/logo.svg"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Assemble site
+        run: |
+          set -euo pipefail
+          mkdir -p _site
+          cp site/* _site/
+          cp docs/images/webpprof-demo.gif docs/images/social-preview.png ui/logo.svg _site/
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v5

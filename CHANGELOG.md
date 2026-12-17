@@ -3,6 +3,29 @@
 All notable changes to webpprof are documented here. Releases follow semantic
 versioning and are published from `v*` Git tags.
 
+## 0.6.2 - 2026-12-17
+
+Root release with documentation only, plus `cmd/webpprof-mcp` v0.6.0.
+
+### Added
+
+- Publish `webpprof-mcp` as a multi-architecture container image,
+  `ghcr.io/levskiy0/webpprof-mcp`, and list it in the official MCP Registry as
+  `io.github.levskiy0/webpprof` (`cmd/webpprof-mcp` v0.6.0).
+- Accept `host.docker.internal` as a local profiler host only inside the
+  published image, where `WEBPPROF_ALLOW_DOCKER_HOST=1` is set, so the
+  containerized server reaches a profiler bound to `127.0.0.1` on Docker
+  Desktop (`cmd/webpprof-mcp` v0.6.0).
+- Add a project website, contributing guide, security policy, code of conduct,
+  and issue and pull request templates.
+
+### Changed
+
+- Rewrite the README and MCP guide with a demo recording, Claude Code, Cursor,
+  and container setup, a comparison with pprof, tracing, and APMs, and an FAQ.
+- Build, test, and scan for vulnerabilities in CI with the latest stable Go
+  release; `go.mod` keeps Go 1.25.13 as the minimum for consumers.
+
 ## 0.6.1 - 2026-08-25
 
 ### Fixed

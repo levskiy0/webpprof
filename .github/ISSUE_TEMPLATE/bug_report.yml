@@ -1,0 +1,29 @@
+name: Bug report
+description: Something in webpprof does not work as documented.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce
+      description: A minimal program, handler, or steps. Remove secrets and personal data.
+      render: go
+  - type: input
+    id: modules
+    attributes:
+      label: Modules and versions
+      description: For example webpprof v0.6.1, profiler/gin v0.3.3, webpprof-mcp v0.6.0.
+    validations:
+      required: true
+  - type: input
+    id: go
+    attributes:
+      label: Go version and OS
+      placeholder: go1.25.13 darwin/arm64

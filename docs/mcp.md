@@ -1,12 +1,14 @@
 # Debug Go applications with AI agents over MCP
 
-`webpprof-mcp` lets an MCP-compatible coding agent inspect requests captured by
-a running webpprof instance. It is a separate executable: it does not attach to
+`webpprof-mcp` lets Claude Code, Cursor, Codex, and any other MCP-compatible
+coding agent inspect requests captured by a running webpprof instance. It is a separate executable: it does not attach to
 the Go process, read application memory, or embed MCP into the application.
 
 ```text
-Codex / Claude / Cursor <-- MCP over stdio --> webpprof-mcp <-- HTTP --> Go application
+Claude Code / Cursor / Codex <-- MCP over stdio --> webpprof-mcp <-- HTTP --> Go application
 ```
+
+The server is listed in the official MCP Registry as `io.github.levskiy0/webpprof`.
 
 ## Install the binary
 
@@ -18,8 +20,8 @@ go install github.com/levskiy0/webpprof/cmd/webpprof-mcp@latest
 webpprof-mcp --version
 ```
 
-For a reproducible install, use `@v0.5.0`. The corresponding repository tag is
-`cmd/webpprof-mcp/v0.5.0`. `go install` writes the executable
+For a reproducible install, use `@v0.6.0`. The corresponding repository tag is
+`cmd/webpprof-mcp/v0.6.0`. `go install` writes the executable
 to `GOBIN`, or to `GOPATH/bin` when `GOBIN` is unset; that directory must be in
 `PATH`.
 
@@ -55,6 +57,37 @@ The default profiler URL is
 `WEBPPROF_URL`. The token is intentionally available only through
 `WEBPPROF_TOKEN`, which keeps it out of the process argument list.
 
+## Run the container image
+
+The same server is published as a multi-architecture image,
+`ghcr.io/levskiy0/webpprof-mcp`, tagged with the command version and `latest`.
+Inside the image the default profiler URL is
+`http://host.docker.internal:6061/debug/webpprof/`. Docker Desktop routes
+`host.docker.internal` to services bound to `127.0.0.1` on the host, so a
+loopback profiler works without changing the application.
+
+```sh
+docker run -i --rm -e WEBPPROF_TOKEN ghcr.io/levskiy0/webpprof-mcp:latest \
+  --url http://host.docker.internal:6061/debug/webpprof/
+```
+
+The image sets `WEBPPROF_ALLOW_DOCKER_HOST=1`, which is the only way the server
+accepts `host.docker.internal` over plain HTTP. Outside the image that name is
+treated as a remote host. On Docker Engine for Linux, either run with
+`--network host --url http://127.0.0.1:6061/debug/webpprof/` or install the
+binary with `go install`.
+
+## Configure Claude Code
+
+```sh
+claude mcp add webpprof \
+  -e WEBPPROF_TOKEN="$WEBPPROF_TOKEN" \
+  -- webpprof-mcp --url http://127.0.0.1:6061/debug/webpprof/
+```
+
+Add `--scope project` to store the server in the project's `.mcp.json` and share
+it with the team; keep the token itself out of the file.
+
 ## Configure Codex
 
 ```sh
@@ -65,7 +98,8 @@ codex mcp add webpprof \
 
 ## Configure another MCP client
 
-Clients such as Claude and Cursor accept the same stdio server through their
+Cursor (`.cursor/mcp.json` in the project or `~/.cursor/mcp.json`), Claude
+Desktop, Windsurf, and other clients accept the same stdio server through their
 MCP JSON configuration:
 
 ```json

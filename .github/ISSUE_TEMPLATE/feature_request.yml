@@ -1,0 +1,20 @@
+name: Feature or integration request
+description: Suggest a new integration, finding, UI view, or MCP tool.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What are you trying to debug or understand, and what is missing today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: For an integration, name the library and the operations it should record.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered

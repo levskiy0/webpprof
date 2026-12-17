@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/levskiy0/webpprof/security/advisories/new
+    about: Please report security problems privately.
+  - name: Documentation
+    url: https://github.com/levskiy0/webpprof/tree/main/docs
+    about: Integration recipes, configuration, MCP setup, and finding rules.

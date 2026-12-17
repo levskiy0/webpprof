@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://levskiy0.github.io/webpprof/sitemap.xml
