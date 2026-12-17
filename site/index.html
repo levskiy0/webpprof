@@ -7,7 +7,8 @@
   <meta name="description" content="Open-source request profiler and debug toolbar for Go. See SQL, N+1 queries, cache, jobs, logs and HTTP calls per request, and let Claude Code or Cursor debug it over MCP.">
   <link rel="canonical" href="https://levskiy0.github.io/webpprof/">
   <link rel="icon" href="logo.svg" type="image/svg+xml">
-  <meta name="theme-color" content="#f5f5f5">
+  <meta name="theme-color" content="#08080a">
+  <meta name="color-scheme" content="dark">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="webpprof">
   <meta property="og:title" content="webpprof: Laravel Telescope-like request profiler for Go, with MCP">
@@ -20,7 +21,8 @@
   <meta name="twitter:image" content="https://levskiy0.github.io/webpprof/social-preview.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="preload" as="image" href="images/timeline.webp">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -75,362 +77,423 @@
   </script>
   <style>
     :root {
-      --bg: #f5f5f5;
-      --card: #fff;
-      --line: #e8e8e8;
-      --ink: #222;
-      --soft: #3f3f3f;
-      --muted: #737373;
-      --faint: #a3a3a3;
-      --amber: #f4aa41;
-      --amber-ink: #a35f00;
-      --amber-soft: #fdf3e3;
-      --dark: #191919;
-      --sans: Geist, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      --bg: #08080a;
+      --panel: #0e0e11;
+      --panel-2: #141418;
+      --line: rgba(255,255,255,.08);
+      --line-2: rgba(255,255,255,.13);
+      --text: #f2f2ef;
+      --muted: #9b9da3;
+      --faint: #66686e;
+      --cyan: #6ad7e5;
+      --indigo: #8a8cff;
+      --amber: #f5b85f;
+      --green: #7bd88f;
+      --sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
       --mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
     }
     * { box-sizing: border-box; }
-    html { scroll-behavior: smooth; }
-    body { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
+    html { scroll-behavior: smooth; background: var(--bg); }
+    body {
+      margin: 0; color: var(--text); font: 400 16px/1.6 var(--sans);
+      -webkit-font-smoothing: antialiased; font-feature-settings: "cv11", "ss01";
+      overflow-x: hidden;
+    }
+    .glow { position: absolute; left: 0; right: 0; top: 0; height: 1100px; pointer-events: none; z-index: -1;
+      background:
+        radial-gradient(800px 420px at 50% -60px, rgba(106,215,229,.13), transparent 70%),
+        radial-gradient(520px 320px at 78% 0, rgba(138,140,255,.10), transparent 70%); }
+    body::before {
+      content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 100; opacity: .035;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
     a { color: inherit; }
-    img { max-width: 100%; height: auto; display: block; }
-    code, pre { font-family: var(--mono); }
-    .wrap { max-width: 1300px; margin: 0 auto; padding: 0 24px; }
-    .hl { color: var(--amber-ink); }
-    h1, h2, h3, .lead, .sub, .center > p { text-wrap: balance; }
-    a.hl { text-decoration: none; }
-    a.hl:hover { text-decoration: underline; }
+    img { display: block; max-width: 100%; height: auto; }
+    code, pre, kbd { font-family: var(--mono); }
+    ::selection { background: rgba(106,215,229,.3); }
+    .col { width: min(1080px, 100% - 40px); margin: 0 auto; }
+    .narrow { width: min(720px, 100% - 40px); margin: 0 auto; }
+    h1, h2, h3, p { text-wrap: balance; }
 
-    /* Navigation */
-    .nav { position: sticky; top: 0; z-index: 10; background: rgba(245,245,245,.86); backdrop-filter: saturate(180%) blur(12px); -webkit-backdrop-filter: saturate(180%) blur(12px); }
-    .nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 64px; }
-    .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 17px; letter-spacing: -.01em; text-decoration: none; }
-    .brand img { width: 28px; height: 28px; }
-    .links { display: flex; gap: 2px; }
-    .links a { padding: 8px 12px; border-radius: 8px; font-size: 14px; color: var(--soft); text-decoration: none; }
-    .links a:hover { background: #ebebeb; }
-    .nav-cta { display: flex; gap: 8px; }
-
-    /* Buttons */
-    .btn { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 22px; border-radius: 12px; font: 500 14px var(--sans); text-decoration: none; color: var(--ink); background: var(--card); border: 1px solid var(--line); cursor: pointer; white-space: nowrap; }
-    .btn:hover { border-color: #d4d4d4; }
-    .btn.amber { background: var(--amber); border-color: var(--amber); color: #1a1205; }
-    .btn.amber:hover { background: #ef9f2e; border-color: #ef9f2e; }
-    .btn.sm { height: 34px; padding: 0 12px; border-radius: 10px; font-size: 13px; }
-    .btn.dark { background: var(--ink); border-color: var(--ink); color: #fff; }
-    .btn.dark:hover { background: #000; }
-    .btn svg { width: 16px; height: 16px; }
-    .ctas { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+    /* Nav */
+    .nav { position: sticky; top: 0; z-index: 50; backdrop-filter: blur(14px) saturate(160%); -webkit-backdrop-filter: blur(14px) saturate(160%); background: rgba(8,8,10,.62); border-bottom: 1px solid transparent; transition: border-color .2s; }
+    .nav.scrolled { border-bottom-color: var(--line); }
+    .nav .col { display: flex; align-items: center; justify-content: space-between; height: 64px; width: min(1200px, 100% - 40px); }
+    .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 600; font-size: 15px; letter-spacing: .02em; }
+    .brand img { width: 26px; height: 26px; }
+    .nav nav { display: flex; align-items: center; gap: 4px; }
+    .nav nav a { padding: 6px 12px; border-radius: 8px; color: var(--muted); font-size: 14px; text-decoration: none; transition: color .15s, background .15s; }
+    .nav nav a:hover { color: var(--text); background: rgba(255,255,255,.05); }
+    .nav nav a.gh { display: inline-flex; align-items: center; gap: 7px; }
+    .nav nav svg { width: 15px; height: 15px; }
 
     /* Hero */
-    .hero { text-align: center; padding: 76px 0 48px; }
-    h1 { font-weight: 400; font-size: clamp(42px, 6.4vw, 76px); line-height: 1.02; letter-spacing: -.04em; margin: 0 auto; max-width: 960px; }
-    .hero .sub { color: var(--muted); font-size: 18px; line-height: 1.55; letter-spacing: -.01em; max-width: 640px; margin: 22px auto 0; }
-    .hero .ctas { margin-top: 30px; }
-    .copy { display: inline-flex; align-items: center; gap: 12px; margin-top: 22px; padding: 7px 7px 7px 16px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; font: 400 14px var(--mono); color: var(--soft); max-width: 100%; }
-    .copy span { overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
-    .copy span::before { content: "$ "; color: var(--faint); }
-    .copy button { flex: none; border: 0; background: #f0f0f0; border-radius: 8px; height: 30px; padding: 0 12px; font: 500 12px var(--sans); color: var(--soft); cursor: pointer; }
-    .copy button:hover { background: #e6e6e6; }
+    .hero { text-align: center; padding: 72px 0 56px; }
+    .tile {
+      position: relative; width: 112px; height: 112px; margin: 0 auto 36px; border-radius: 30px; display: grid; place-items: center;
+      background: linear-gradient(180deg, #1d1d23, #0b0b0e);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.14), inset 0 -3px 0 rgba(0,0,0,.6), 0 1px 0 rgba(255,255,255,.04), 0 24px 60px -12px rgba(0,0,0,.9), 0 0 90px rgba(106,215,229,.16);
+      border: 1px solid rgba(255,255,255,.07);
+    }
+    .tile img { width: 70px; height: 70px; filter: drop-shadow(0 6px 14px rgba(106,215,229,.25)); }
+    @media (prefers-reduced-motion: no-preference) { .tile { animation: float 6s ease-in-out infinite; } }
+    @keyframes float { 50% { transform: translateY(-6px); } }
+    .pill { display: inline-flex; align-items: center; gap: 10px; margin-bottom: 26px; padding: 5px 14px 5px 6px; border: 1px solid var(--line-2); border-radius: 999px; background: rgba(255,255,255,.03); color: var(--muted); font-size: 13px; text-decoration: none; transition: border-color .15s, color .15s; }
+    .pill:hover { border-color: rgba(255,255,255,.24); color: var(--text); }
+    .pill b { padding: 2px 9px; border-radius: 999px; background: rgba(106,215,229,.14); color: var(--cyan); font-weight: 500; font-size: 12px; }
+    h1 {
+      margin: 0 auto; max-width: 880px; font-size: clamp(46px, 8vw, 92px); line-height: .98; font-weight: 560; letter-spacing: -.055em;
+      background: linear-gradient(180deg, #fff 30%, #a9abb0); -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    .sub { max-width: 620px; margin: 26px auto 0; color: var(--muted); font-size: 18px; line-height: 1.6; }
+    .sub strong { color: var(--text); font-weight: 500; }
+    .actions { display: flex; justify-content: center; gap: 10px; margin-top: 34px; flex-wrap: wrap; }
+    .btn { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 20px; border-radius: 12px; font: 500 14.5px var(--sans); text-decoration: none; border: 1px solid var(--line-2); color: var(--text); background: rgba(255,255,255,.03); transition: background .15s, border-color .15s, transform .15s; }
+    .btn:hover { background: rgba(255,255,255,.07); border-color: rgba(255,255,255,.22); }
+    .btn.primary { background: #f2f2ef; color: #0a0a0b; border-color: #f2f2ef; box-shadow: 0 0 0 1px rgba(255,255,255,.1), 0 10px 30px -10px rgba(255,255,255,.35); }
+    .btn.primary:hover { background: #fff; transform: translateY(-1px); }
+    .btn svg { width: 16px; height: 16px; }
 
-    .shot { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 10px; }
-    .shot img { border-radius: 10px; border: 1px solid #ededed; }
-    .caption { text-align: center; color: var(--faint); font-size: 13px; margin: 12px 0 0; }
+    /* Install box */
+    .install { max-width: 680px; margin: 44px auto 0; text-align: left; }
+    .seg { display: inline-flex; gap: 2px; padding: 4px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255,255,255,.02); }
+    .seg button { border: 0; background: transparent; color: var(--muted); font: 500 14px var(--sans); padding: 7px 16px; border-radius: 8px; cursor: pointer; transition: background .15s, color .15s; }
+    .seg button[aria-selected="true"] { background: rgba(255,255,255,.08); color: var(--text); box-shadow: inset 0 1px 0 rgba(255,255,255,.06); }
+    .seg button:hover { color: var(--text); }
+    .seg-wrap { text-align: center; }
+    .box { margin-top: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); overflow: hidden; }
+    .box [role="tabpanel"][hidden] { display: none; }
+    .cmd { display: grid; grid-template-columns: 116px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 10px 10px 18px; }
+    .cmd + .cmd { border-top: 1px solid var(--line); }
+    .cmd span { font-weight: 500; font-size: 14px; }
+    .cmd code { color: #c9cbd0; font-size: 13px; white-space: nowrap; overflow-x: auto; scrollbar-width: none; padding: 6px 0; }
+    .cmd code::-webkit-scrollbar { display: none; }
+    .copy { width: 34px; height: 34px; display: grid; place-items: center; border: 1px solid var(--line-2); border-radius: 9px; background: rgba(255,255,255,.03); color: var(--muted); cursor: pointer; transition: color .15s, background .15s; }
+    .copy:hover { color: var(--text); background: rgba(255,255,255,.08); }
+    .copy svg { width: 15px; height: 15px; }
+    .copy.done { color: var(--green); }
 
-    /* Headings */
-    h2 { font-weight: 400; font-size: clamp(30px, 4vw, 42px); line-height: 1.1; letter-spacing: -.04em; margin: 0; color: var(--faint); }
-    h2 b { font-weight: 400; color: var(--ink); }
-    h3 { font-weight: 400; font-size: 32px; line-height: 1.15; letter-spacing: -.03em; margin: 0; }
-    .lead { color: var(--muted); font-size: 17px; line-height: 1.6; letter-spacing: -.01em; max-width: 640px; margin: 14px auto 0; }
-    .eyebrow { color: var(--amber-ink); font-size: 14px; font-weight: 500; margin: 0 0 10px; }
-    .section-head { text-align: center; padding: 104px 0 40px; }
+    /* Showcase */
+    .show { width: min(1200px, 100% - 40px); margin: 40px auto 0; }
+    .stage {
+      position: relative; aspect-ratio: 16 / 9.2; border-radius: 26px; overflow: hidden; border: 1px solid var(--line);
+      background:
+        radial-gradient(48% 60% at 18% 22%, rgba(76,82,230,.85), transparent 70%),
+        radial-gradient(42% 55% at 86% 18%, rgba(31,182,201,.75), transparent 70%),
+        radial-gradient(36% 40% at 72% 92%, rgba(245,170,65,.55), transparent 70%),
+        radial-gradient(50% 60% at 28% 96%, rgba(150,70,220,.55), transparent 70%),
+        #0b1022;
+      box-shadow: 0 40px 120px -40px rgba(76,82,230,.5);
+    }
+    .stage::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, transparent 70%, rgba(8,8,10,.55)); }
+    .window { position: absolute; left: 6%; right: 6%; top: 7.5%; border-radius: 12px; overflow: hidden; background: #f4f5f7; box-shadow: 0 0 0 1px rgba(0,0,0,.25), 0 30px 80px -10px rgba(0,0,0,.6); }
+    .chrome { display: flex; align-items: center; gap: 7px; height: 36px; padding: 0 14px; background: #e9eaee; border-bottom: 1px solid #d9dbe0; }
+    .chrome i { width: 11px; height: 11px; border-radius: 50%; background: #ff5f57; }
+    .chrome i:nth-child(2) { background: #febc2e; }
+    .chrome i:nth-child(3) { background: #28c840; }
+    .chrome em { flex: 1; max-width: 360px; margin: 0 auto; transform: translateX(-26px); padding: 3px 12px; border-radius: 7px; background: #f7f7f9; color: #70747c; font: 12px var(--mono); font-style: normal; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .frames { position: relative; aspect-ratio: 1.6; }
+    .frames img { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .45s ease; }
+    .frames img.on { opacity: 1; }
+    .tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; margin-top: 24px; }
+    .tabs button { position: relative; text-align: left; border: 0; background: none; padding: 16px 0 0; color: var(--faint); font: inherit; cursor: pointer; transition: color .2s; }
+    .tabs button::before, .tabs button::after { content: ""; position: absolute; left: 0; top: 0; height: 2px; border-radius: 2px; }
+    .tabs button::before { right: 0; background: var(--line-2); }
+    .tabs button::after { width: 0; background: var(--text); }
+    .tabs button[aria-selected="true"] { color: var(--text); }
+    .tabs button[aria-selected="true"]::after { width: 100%; }
+    .tabs.playing button[aria-selected="true"]::after { animation: fill var(--dur, 6s) linear forwards; }
+    @keyframes fill { from { width: 0; } to { width: 100%; } }
+    .tabs b { display: block; font-weight: 500; font-size: 15px; }
+    .tabs small { display: block; margin-top: 4px; font-size: 13.5px; line-height: 1.5; color: var(--faint); }
+    .tabs button[aria-selected="true"] small { color: var(--muted); }
 
-    /* Stack */
-    .stack { padding: 88px 0 0; text-align: center; }
-    .marks { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px 40px; margin: 36px auto 0; max-width: 1000px; }
-    .marks span { font-size: 22px; font-weight: 600; letter-spacing: -.03em; color: #a1a1a1; }
+    /* Section heads */
+    section { scroll-margin-top: 80px; }
+    .head { text-align: center; padding: 136px 0 40px; }
+    .kicker { display: inline-block; margin-bottom: 16px; color: var(--cyan); font: 500 12.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+    h2 { margin: 0; font-size: clamp(34px, 5vw, 56px); line-height: 1.04; font-weight: 560; letter-spacing: -.045em; }
+    h2 span { color: var(--faint); }
+    .lede { max-width: 600px; margin: 18px auto 0; color: var(--muted); font-size: 17px; }
 
-    /* Feature board */
-    .board { background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
-    .row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 64px; align-items: center; padding: 64px 56px; }
-    .board > * + * { border-top: 1px solid var(--line); }
-    .row.flip { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
-    .row.flip .text { order: 2; }
-    .text > p:not(.eyebrow) { color: var(--muted); font-size: 17px; line-height: 1.6; letter-spacing: -.01em; margin: 16px 0 0; }
-    .checks { list-style: none; padding: 0; margin: 24px 0 0; display: grid; gap: 12px; }
-    .checks li { display: flex; gap: 12px; align-items: flex-start; color: var(--soft); font-size: 15px; }
-    .checks li::before { content: ""; flex: none; width: 20px; height: 20px; margin-top: 1px; border-radius: 6px; background: var(--amber-soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M6 10.5l2.6 2.6L14 7.5' fill='none' stroke='%23d08a1f' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/20px no-repeat; }
-    .row .shot { padding: 8px; border-radius: 14px; background: #f7f7f7; }
-    .row .shot img { border-radius: 8px; }
-    .center { padding: 72px 56px; text-align: center; }
-    .center > p:not(.eyebrow) { color: var(--muted); font-size: 17px; line-height: 1.6; max-width: 640px; margin: 16px auto 0; }
-    .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; max-width: 920px; margin: 36px auto 0; text-align: left; }
-    .tile { border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; background: #fcfcfc; }
-    .tile b { display: block; font-weight: 500; font-size: 15px; color: var(--amber-ink); }
-    .tile span { display: block; color: var(--muted); font-size: 14px; margin-top: 4px; }
-
-    /* Stats */
-    .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: #ebebeb; border-radius: 16px; margin-top: 16px; }
-    .stat { padding: 40px 44px; }
-    .stat + .stat { border-left: 1px solid #dcdcdc; }
-    .stat b { display: block; font-weight: 400; font-size: clamp(44px, 6vw, 72px); line-height: 1; letter-spacing: -.05em; }
-    .stat span { display: block; color: var(--muted); font-size: 15px; margin-top: 14px; max-width: 280px; }
+    /* Grid */
+    .grid { border: 1px solid var(--line); border-radius: 16px; background: var(--panel); overflow: hidden; }
+    .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-bottom: 1px solid var(--line); }
+    .stats div { padding: 18px 22px; }
+    .stats div + div { border-left: 1px solid var(--line); }
+    .stats b { display: block; font-weight: 500; font-size: 14.5px; }
+    .stats span { color: var(--faint); font-size: 13px; }
+    .cells { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .cell { display: flex; flex-direction: column; padding: 28px 24px 22px; border-bottom: 1px solid var(--line); }
+    .cell:not(:nth-child(3n+1)) { border-left: 1px solid var(--line); }
+    .cells .cell:nth-last-child(-n+3) { border-bottom: 0; }
+    .cell .ic { width: 34px; height: 34px; display: grid; place-items: center; margin-bottom: 18px; border-radius: 9px; border: 1px solid var(--line-2); background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.01)); color: var(--cyan); }
+    .cell .ic svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+    .cell h3 { margin: 0; font-size: 17px; font-weight: 500; letter-spacing: -.01em; }
+    .cell p { margin: 8px 0 18px; color: var(--muted); font-size: 14.5px; line-height: 1.6; }
+    .tags { margin-top: auto; color: var(--faint); font: 12px var(--mono); }
+    .works { display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: center; padding: 18px 24px; border-top: 1px solid var(--line); background: rgba(255,255,255,.015); color: var(--muted); font: 13px var(--mono); }
+    .works b { color: var(--faint); font-weight: 400; margin-right: 4px; }
 
     /* MCP */
-    .mcp { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 56px; align-items: start; }
-    .tools { margin: 28px 0 22px; border-top: 1px solid var(--line); }
-    .tools div { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
-    .tools code { font-size: 13px; color: var(--ink); }
-    .tools span { color: var(--muted); }
-    .term { background: var(--dark); color: #d4d4d4; border-radius: 14px; overflow: hidden; }
-    .term .bar { display: flex; align-items: center; gap: 7px; padding: 12px 16px; border-bottom: 1px solid #2a2a2a; color: #8a8a8a; font: 12px var(--mono); }
-    .term .bar i { width: 11px; height: 11px; border-radius: 50%; background: #3a3a3a; }
+    .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); }
+    .split > div { padding: 32px; }
+    .split > div + div { border-left: 1px solid var(--line); }
+    .split h3 { margin: 0; font-size: 22px; font-weight: 500; letter-spacing: -.02em; }
+    .split p { margin: 10px 0 0; color: var(--muted); font-size: 15px; }
+    .tools { margin: 24px 0 0; }
+    .tools div { display: flex; justify-content: space-between; gap: 16px; padding: 11px 0; border-top: 1px solid var(--line); font-size: 13.5px; }
+    .tools code { color: var(--text); font-size: 12.5px; }
+    .tools span { color: var(--faint); text-align: right; }
+    .more { display: inline-flex; margin-top: 20px; color: var(--cyan); font-size: 14px; text-decoration: none; }
+    .more:hover { text-decoration: underline; }
+    .term { height: 100%; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 12px; background: #070708; overflow: hidden; }
+    .term .bar { display: flex; align-items: center; gap: 7px; padding: 11px 14px; border-bottom: 1px solid var(--line); color: var(--faint); font: 12px var(--mono); }
+    .term .bar i { width: 10px; height: 10px; border-radius: 50%; background: #2a2a2f; }
     .term .bar em { margin-left: 8px; font-style: normal; }
-    .term pre { margin: 0; padding: 20px 22px; font-size: 13.5px; line-height: 1.7; overflow-x: auto; }
-    .c { color: #7a7a7a; }
-    .k { color: #f4aa41; }
-    .s { color: #a8d5a2; }
-    .p { color: #8fb8ff; }
+    .term pre { margin: 0; padding: 18px 20px; overflow-x: auto; color: #d3d4d8; font-size: 13px; line-height: 1.75; }
+    .c { color: #5f6168; } .s { color: var(--green); } .k { color: var(--amber); } .p { color: var(--indigo); } .y { color: var(--cyan); }
 
     /* Table */
-    .table { background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow-x: auto; }
-    table { width: 100%; min-width: 720px; border-collapse: collapse; font-size: 15px; }
-    th, td { text-align: left; padding: 18px 24px; border-bottom: 1px solid var(--line); vertical-align: top; }
-    th { font-weight: 500; color: var(--faint); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
-    td:first-child { font-weight: 500; white-space: nowrap; color: var(--ink); }
+    .table { overflow-x: auto; }
+    table { width: 100%; min-width: 720px; border-collapse: collapse; font-size: 14.5px; }
+    th, td { text-align: left; padding: 17px 24px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { color: var(--faint); font: 500 11.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; }
     td { color: var(--muted); line-height: 1.55; }
+    td:first-child { color: var(--text); font-weight: 500; white-space: nowrap; }
     tr:last-child td { border-bottom: 0; }
 
     /* FAQ */
-    .faq { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 64px; padding-top: 120px; }
-    .faq h2 { color: var(--ink); }
-    .faq .lead { margin-left: 0; }
-    .ask { margin-top: 32px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 22px; max-width: 360px; }
-    .ask b { font-weight: 500; }
-    .ask p { color: var(--muted); font-size: 14px; margin: 6px 0 16px; }
-    details { border-bottom: 1px solid #e0e0e0; }
-    summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; gap: 16px; padding: 20px 0; font-size: 17px; letter-spacing: -.01em; }
+    .faq { max-width: 760px; margin: 0 auto; }
+    .faq .label { padding: 14px 22px; border-bottom: 1px solid var(--line); color: var(--faint); font-size: 14px; }
+    details + details { border-top: 1px solid var(--line); }
+    summary { list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 17px 22px; font-weight: 500; font-size: 15.5px; cursor: pointer; }
     summary::-webkit-details-marker { display: none; }
-    summary::after { content: "+"; color: var(--amber-ink); font-size: 22px; line-height: 1; transition: transform .2s; }
+    summary::after { content: ""; flex: none; width: 12px; height: 12px; background: linear-gradient(var(--faint), var(--faint)) center/12px 1.5px no-repeat, linear-gradient(var(--faint), var(--faint)) center/1.5px 12px no-repeat; transition: transform .2s; }
     details[open] summary::after { transform: rotate(45deg); }
-    details p { color: var(--muted); margin: -6px 0 20px; line-height: 1.6; max-width: 680px; }
-    details a { color: var(--amber-ink); }
+    details p { margin: -4px 22px 20px; color: var(--muted); font-size: 15px; line-height: 1.65; }
+    details a { color: var(--cyan); }
 
-    /* CTA */
-    .cta { margin-top: 120px; background: var(--dark); border-radius: 20px; padding: 88px 24px; text-align: center; color: #fff; }
-    .cta img { width: 56px; height: 56px; margin: 0 auto 22px; }
-    .cta h2 { color: #fff; }
-    .cta > p { color: #9a9a9a; margin: 14px auto 28px; font-size: 17px; }
-    .cta .copy { background: #232323; border-color: #333; color: #cfcfcf; }
-    .cta .copy button { background: #333; color: #ddd; }
-    .cta .copy button:hover { background: #3d3d3d; }
+    /* CTA + footer */
+    .cta { position: relative; text-align: center; padding: 150px 0 40px; }
+    .cta::before { content: ""; position: absolute; left: 50%; top: 90px; width: min(640px, 100%); height: 300px; transform: translateX(-50%); background: radial-gradient(closest-side, rgba(106,215,229,.14), transparent); pointer-events: none; }
+    .cta .tile { width: 84px; height: 84px; border-radius: 24px; margin-bottom: 30px; animation: none; }
+    .cta .tile img { width: 52px; height: 52px; }
+    footer { padding: 72px 0 56px; text-align: center; }
+    .links { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 26px; }
+    .links a { color: var(--muted); font-size: 14px; text-decoration: none; }
+    .links a:hover { color: var(--text); }
+    .legal { margin-top: 26px; color: var(--faint); font-size: 13px; }
 
-    /* Footer */
-    footer.wrap { padding-top: 72px; padding-bottom: 48px; }
-    .foot { display: grid; grid-template-columns: 1.4fr repeat(3, minmax(0, 1fr)); gap: 32px; }
-    .foot p { color: var(--muted); font-size: 14px; max-width: 300px; margin: 14px 0 0; }
-    .foot h4 { font-weight: 500; font-size: 12px; color: var(--faint); text-transform: uppercase; letter-spacing: .06em; margin: 6px 0 14px; }
-    .foot div > a:not(.brand) { display: block; color: var(--soft); font-size: 14px; text-decoration: none; padding: 4px 0; }
-    .foot div > a:not(.brand):hover { color: var(--ink); }
-    .legal { margin-top: 56px; padding-top: 24px; border-top: 1px solid #e3e3e3; color: var(--faint); font-size: 13px; }
-
-    @media (max-width: 980px) {
-      .links { display: none; }
-      .row, .row.flip, .mcp, .faq { grid-template-columns: minmax(0, 1fr); gap: 36px; }
-      .row.flip .text { order: 0; }
-      .row, .center { padding: 44px 24px; }
-      .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .foot { grid-template-columns: 1fr 1fr; }
-      .section-head { padding-top: 80px; }
-      .faq { padding-top: 88px; }
+    @media (max-width: 900px) {
+      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .stats div:nth-child(3) { border-left: 0; }
+      .stats div:nth-child(n+3) { border-top: 1px solid var(--line); }
+      .cells { grid-template-columns: minmax(0, 1fr); }
+      .cell:not(:nth-child(3n+1)) { border-left: 0; }
+      .cells .cell:nth-last-child(-n+3) { border-bottom: 1px solid var(--line); }
+      .cells .cell:last-child { border-bottom: 0; }
+      .split { grid-template-columns: minmax(0, 1fr); }
+      .split > div + div { border-left: 0; border-top: 1px solid var(--line); }
+      .tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 22px; }
+      .head { padding-top: 104px; }
     }
     @media (max-width: 640px) {
-      .wrap { padding-left: 16px; padding-right: 16px; }
-      .marks { gap: 10px 24px; }
-      .marks span { font-size: 18px; }
-      .nav-cta .btn:not(.dark) { display: none; }
+      .nav nav a:not(.gh) { display: none; }
       .hero { padding-top: 48px; }
-      .hero .sub { font-size: 17px; }
-      .shot { padding: 6px; border-radius: 12px; }
-      .shot img { border-radius: 7px; }
-      h3 { font-size: 27px; }
-      .tiles, .stats { grid-template-columns: minmax(0, 1fr); }
-      .stat + .stat { border-left: 0; border-top: 1px solid #dcdcdc; }
-      .stat { padding: 28px; }
-      .tools div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
-      .cta { padding: 64px 18px; margin-top: 88px; }
-      .copy { font-size: 13px; }
-      footer.wrap { padding-top: 56px; padding-bottom: 40px; }
+      .sub { font-size: 16.5px; }
+      .cmd { grid-template-columns: minmax(0, 1fr) auto; padding-left: 14px; }
+      .cmd span { grid-column: 1 / -1; margin-bottom: -8px; color: var(--faint); font-size: 12.5px; }
+      .seg button { padding: 7px 11px; font-size: 13.5px; }
+      .stage { aspect-ratio: 4 / 3.3; border-radius: 18px; }
+      .window { left: 5%; right: auto; width: 150%; top: 9%; border-radius: 9px; }
+      .show { overflow: hidden; border-radius: 18px; }
+      .chrome { height: 26px; padding: 0 10px; gap: 5px; }
+      .chrome i { width: 8px; height: 8px; }
+      .chrome em { font-size: 10px; max-width: 220px; transform: none; margin-left: 30px; }
+      .tabs small { display: none; }
+      .split > div { padding: 22px; }
+      .tools div { flex-direction: column; gap: 2px; }
+      .tools span { text-align: left; }
+      th, td { padding: 14px 18px; }
     }
   </style>
 </head>
 <body>
-  <header class="nav">
-    <div class="wrap">
-      <a class="brand" href="./"><img src="logo.svg" alt="" width="28" height="28">webpprof</a>
-      <nav class="links" aria-label="Main">
+  <div class="glow" aria-hidden="true"></div>
+  <header class="nav" id="nav">
+    <div class="col">
+      <a class="brand" href="./"><img src="logo.svg" alt="" width="26" height="26">webpprof</a>
+      <nav aria-label="Main">
         <a href="#features">Features</a>
         <a href="#mcp">MCP</a>
-        <a href="#start">Quick start</a>
-        <a href="#compare">Compare</a>
         <a href="#faq">FAQ</a>
+        <a href="https://github.com/levskiy0/webpprof/tree/main/docs">Docs</a>
+        <a class="gh" href="https://github.com/levskiy0/webpprof"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
       </nav>
-      <div class="nav-cta">
-        <a class="btn sm" href="https://github.com/levskiy0/webpprof">
-          <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
-          GitHub
-        </a>
-        <a class="btn sm dark" href="https://github.com/levskiy0/webpprof#getting-started">Get started</a>
-      </div>
     </div>
   </header>
 
   <main>
-    <section class="wrap hero">
-      <h1>The request profiler for&nbsp;Go</h1>
-      <p class="sub">Every SQL query, N+1, cache call, job and log behind one request, in a local web UI in the spirit of Laravel Telescope. Your AI agent reads the same data over MCP.</p>
-      <div class="ctas">
-        <a class="btn amber" href="https://github.com/levskiy0/webpprof#getting-started">Get started</a>
-        <a class="btn" href="https://github.com/levskiy0/webpprof/tree/main/docs">Read the docs</a>
+    <section class="hero narrow">
+      <div class="tile"><img src="logo.svg" alt="" width="70" height="70"></div>
+      <a class="pill" href="https://registry.modelcontextprotocol.io/v0/servers?search=io.github.levskiy0/webpprof"><b>New</b>MCP server in the official registry</a>
+      <h1>See inside every Go request.</h1>
+      <p class="sub">An open-source <strong>request profiler and debug toolbar for Go</strong>, in the spirit of Laravel Telescope. SQL, N+1 queries, cache, jobs and logs for each request, and an MCP server so your AI agent can read them too.</p>
+      <div class="actions">
+        <a class="btn primary" href="https://github.com/levskiy0/webpprof#getting-started">Get started</a>
+        <a class="btn" href="https://github.com/levskiy0/webpprof"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 .25a.75.75 0 01.673.418l1.882 3.815 4.21.612a.75.75 0 01.416 1.279l-3.046 2.97.719 4.192a.75.75 0 01-1.088.791L8 12.347l-3.766 1.98a.75.75 0 01-1.088-.79l.72-4.194L.818 6.374a.75.75 0 01.416-1.28l4.21-.611L7.327.668A.75.75 0 018 .25z"/></svg>Star on GitHub</a>
       </div>
-      <div class="copy"><span>go get github.com/levskiy0/webpprof@latest</span><button type="button" data-copy="go get github.com/levskiy0/webpprof@latest">Copy</button></div>
+
+      <div class="install">
+        <div class="seg-wrap"><div class="seg" role="tablist" aria-label="Install">
+          <button role="tab" aria-selected="true" aria-controls="p-lib" id="t-lib">Go library</button>
+          <button role="tab" aria-selected="false" aria-controls="p-mcp" id="t-mcp" tabindex="-1">MCP server</button>
+          <button role="tab" aria-selected="false" aria-controls="p-docker" id="t-docker" tabindex="-1">Docker</button>
+        </div></div>
+        <div class="box">
+          <div role="tabpanel" id="p-lib" aria-labelledby="t-lib">
+            <div class="cmd"><span>Install</span><code>go get github.com/levskiy0/webpprof@latest</code><button class="copy" type="button" aria-label="Copy command"></button></div>
+            <div class="cmd"><span>Open</span><code>http://127.0.0.1:6061/debug/webpprof/</code><button class="copy" type="button" aria-label="Copy address"></button></div>
+          </div>
+          <div role="tabpanel" id="p-mcp" aria-labelledby="t-mcp" hidden>
+            <div class="cmd"><span>Install</span><code>go install github.com/levskiy0/webpprof/cmd/webpprof-mcp@latest</code><button class="copy" type="button" aria-label="Copy command"></button></div>
+            <div class="cmd"><span>Claude Code</span><code>claude mcp add webpprof -e WEBPPROF_TOKEN="$WEBPPROF_TOKEN" -- webpprof-mcp --url http://127.0.0.1:6061/debug/webpprof/</code><button class="copy" type="button" aria-label="Copy command"></button></div>
+          </div>
+          <div role="tabpanel" id="p-docker" aria-labelledby="t-docker" hidden>
+            <div class="cmd"><span>Image</span><code>docker pull ghcr.io/levskiy0/webpprof-mcp:latest</code><button class="copy" type="button" aria-label="Copy command"></button></div>
+            <div class="cmd"><span>Registry</span><code>io.github.levskiy0/webpprof</code><button class="copy" type="button" aria-label="Copy name"></button></div>
+          </div>
+        </div>
+      </div>
     </section>
 
-    <div class="wrap">
-      <div class="shot">
-        <img src="images/timeline.webp" width="2720" height="1700" alt="webpprof request timeline for GET /api/orders/recent: SQL and cache operations on a waterfall with the request window and critical path">
+    <div class="show">
+      <div class="stage">
+        <div class="window">
+          <div class="chrome"><i></i><i></i><i></i><em>127.0.0.1:6061/debug/webpprof/</em></div>
+          <div class="frames">
+            <img class="on" src="images/timeline.webp" width="2720" height="1700" alt="Timeline of GET /api/orders/recent: SQL and cache operations on a waterfall with the request window and critical path">
+            <img src="images/findings.webp" width="2720" height="1700" loading="lazy" alt="Findings for the same request: two possible N+1 queries repeated 15 times and a 100 percent cache miss rate">
+            <img src="images/requests.webp" width="2720" height="1700" loading="lazy" alt="Live list of captured requests with methods, paths, status codes and durations">
+            <img src="images/query.webp" width="2720" height="1700" loading="lazy" alt="Query details with connection, driver, duration, callsite main.go:171 and the parent request">
+          </div>
+        </div>
       </div>
-      <p class="caption">One request from a demo bookstore API, opened on the Timeline tab.</p>
+      <div class="tabs" role="tablist" aria-label="Screens">
+        <button role="tab" aria-selected="true"><b>Timeline</b><small>Every query, cache call and log on one waterfall.</small></button>
+        <button role="tab" aria-selected="false" tabindex="-1"><b>Findings</b><small>N+1 queries and cache misses, flagged for you.</small></button>
+        <button role="tab" aria-selected="false" tabindex="-1"><b>Requests</b><small>Each request appears live with status and timing.</small></button>
+        <button role="tab" aria-selected="false" tabindex="-1"><b>SQL</b><small>The query, its duration and the line that ran it.</small></button>
+      </div>
     </div>
 
-    <section class="wrap stack" id="integrations">
-      <h2>Works with <b>the Go stack you already have</b></h2>
-      <p class="lead">Each third-party integration is its own Go module, so you only download what you use.</p>
-      <div class="marks">
-        <span>net/http</span><span>Gin</span><span>Echo</span><span>Fiber</span><span>Chi</span><span>gRPC</span>
-        <span>database/sql</span><span>pgx</span><span>GORM</span><span>Bun</span><span>go-redis</span><span>Asynq</span>
-        <span>NATS</span><span>Kafka</span><span>slog</span><span>Zap</span><span>zerolog</span><span>OpenTelemetry</span>
+    <section id="features" class="col">
+      <div class="head">
+        <span class="kicker">What it records</span>
+        <h2>Everything one request did. <span>In order, in one place.</span></h2>
+        <p class="lede">pprof tells you where the process burns CPU. webpprof tells you what a single request did, with the evidence attached.</p>
+      </div>
+      <div class="grid">
+        <div class="stats">
+          <div><b>Open source</b><span>MIT licensed</span></div>
+          <div><b>In-process</b><span>No collector, no Docker stack</span></div>
+          <div><b>Local</b><span>Data stays on your machine</span></div>
+          <div><b>3.89 µs</b><span>to record an event in memory</span></div>
+        </div>
+        <div class="cells">
+          <div class="cell">
+            <div class="ic"><svg viewBox="0 0 24 24"><path d="M12 9v4m0 4h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg></div>
+            <h3>Automatic findings</h3>
+            <p>Repeated query fingerprints become a "Possible N+1" with the SQL, the count and the calling line. Slow queries, cache misses and failures too.</p>
+            <div class="tags">N+1 · slow query · cache miss</div>
+          </div>
+          <div class="cell">
+            <div class="ic"><svg viewBox="0 0 24 24"><path d="M3 6h10M7 12h13M5 18h8"/></svg></div>
+            <h3>Request timeline</h3>
+            <p>A waterfall of SQL, cache, outgoing HTTP, logs and middleware, with the request window, critical path and bottleneck.</p>
+            <div class="tags">waterfall · critical path</div>
+          </div>
+          <div class="cell">
+            <div class="ic"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg></div>
+            <h3>SQL profiler</h3>
+            <p>Duration, rows, connection and callsite, optional plain EXPLAIN, and a Go replay skeleton. Bind values are never stored.</p>
+            <div class="tags">database/sql · pgx · GORM · Bun</div>
+          </div>
+          <div class="cell">
+            <div class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></div>
+            <h3>Jobs, mail and schedules</h3>
+            <p>Background work becomes its own execution root, with nested queries, cache calls and logs.</p>
+            <div class="tags">Asynq · go-queue · NATS · Kafka</div>
+          </div>
+          <div class="cell">
+            <div class="ic"><svg viewBox="0 0 24 24"><path d="m8 9-4 3 4 3m8-6 4 3-4 3m-2-10-4 14"/></svg></div>
+            <h3>Debug toolbar for the backend</h3>
+            <p>Headers, bodies, raw HTTP and a ready-to-run cURL command for every captured request.</p>
+            <div class="tags">cURL · raw HTTP · headers</div>
+          </div>
+          <div class="cell">
+            <div class="ic"><svg viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
+            <h3>Closed by default</h3>
+            <p>Without a token or an explicit opt-in the API stays closed. Bounded memory, optional SQLite, sampling and redaction.</p>
+            <div class="tags">WithToken · SQLite · sampling</div>
+          </div>
+        </div>
+        <div class="works"><b>Works with</b>net/http · Gin · Echo · Fiber · Chi · gRPC · GORM · pgx · Bun · go-redis · NATS · Kafka · slog · Zap · zerolog · OpenTelemetry</div>
       </div>
     </section>
 
-    <section class="wrap" id="features">
-      <div class="section-head">
-        <h2>Everything <b>a debug toolbar does</b>,<br>for the backend</h2>
-        <p class="lead">Each captured request keeps its queries, cache calls, outgoing HTTP, logs and failures together, in the order they happened.</p>
+    <section id="mcp" class="col">
+      <div class="head">
+        <span class="kicker">webpprof-mcp</span>
+        <h2>Your agent can read it too. <span>Read-only, local, over MCP.</span></h2>
+        <p class="lede">Claude Code, Cursor and Codex can reproduce a slow call, read the findings and timeline, fix the code, and compare the timings.</p>
       </div>
-
-      <div class="board">
-        <div class="row">
-          <div class="text">
-            <p class="eyebrow">Automatic findings</p>
-            <h3>Catch the N+1 before your users do</h3>
-            <p>webpprof groups repeated query fingerprints and flags them with the SQL, the count, and <span class="hl">what to try instead</span>. Cache misses, slow queries and failed calls get the same treatment.</p>
-            <ul class="checks">
-              <li>Possible N+1 with the calling line of Go code</li>
-              <li>Slow query, cache miss rate and error findings</li>
-              <li>Works with database/sql, pgx, GORM and Bun</li>
-            </ul>
-          </div>
-          <div class="shot"><img src="images/findings.webp" width="1504" height="546" loading="lazy" alt="Findings tab: two possible N+1 queries repeated 15 times and a 100 percent cache miss rate"></div>
-        </div>
-
-        <div class="row flip">
-          <div class="text">
-            <p class="eyebrow">Live capture</p>
-            <h3>Every request, as it happens</h3>
-            <p>Hit an endpoint and it appears with its status and duration. <span class="hl">Open it to see what it did</span>: queries, cache, logs, outgoing HTTP, mail and the response.</p>
-            <ul class="checks">
-              <li>Headers, bodies, raw HTTP and a ready cURL command</li>
-              <li>Jobs and schedules recorded as their own roots</li>
-              <li>Search and filter by status, duration, path and tags</li>
-            </ul>
-          </div>
-          <div class="shot"><img src="images/requests.webp" width="1510" height="952" loading="lazy" alt="Requests list with methods, paths, status codes and durations, including a 502 from /api/inventory/sync"></div>
-        </div>
-
-        <div class="row">
-          <div class="text">
-            <p class="eyebrow">SQL profiler</p>
-            <h3>Every query, with the line that ran it</h3>
-            <p>Duration, connection, database and <span class="hl">the callsite in your code</span>, linked back to the request that triggered it.</p>
-            <ul class="checks">
-              <li>Optional plain EXPLAIN for eligible queries</li>
-              <li>A Go replay skeleton you can paste into a test</li>
-              <li>Bind argument values are never stored</li>
-            </ul>
-          </div>
-          <div class="shot"><img src="images/query.webp" width="1510" height="1318" loading="lazy" alt="Query details: connection, driver, duration, callsite main.go:171 and the parent request"></div>
-        </div>
-
-        <div class="center">
-          <p class="eyebrow">Local and private</p>
-          <h3>Runs inside your app. Nothing leaves your machine.</h3>
-          <p>No collector, no Docker stack, no account. webpprof keeps <span class="hl">a bounded window of events in memory</span>, or in SQLite when you want them to survive a restart.</p>
-          <div class="tiles">
-            <div class="tile"><b>Token protected</b><span>Without a token or an explicit opt-in, the API stays closed.</span></div>
-            <div class="tile"><b>Bounded memory</b><span>Old events drop out of a fixed-size window.</span></div>
-            <div class="tile"><b>Optional SQLite</b><span>Keep captures across restarts.</span></div>
-            <div class="tile"><b>Sampling</b><span>Record a share of requests on busy services.</span></div>
-            <div class="tile"><b>Redaction</b><span>Common secrets in headers and payloads are masked.</span></div>
-            <div class="tile"><b>Read-only MCP</b><span>Agents read captures and never change them.</span></div>
-          </div>
-        </div>
-      </div>
-
-      <div class="stats">
-        <div class="stat"><b>3.89 µs</b><span>to record an event in memory, measured with the included benchmark</span></div>
-        <div class="stat"><b>18</b><span>optional integration modules for routers, databases, queues and loggers</span></div>
-        <div class="stat"><b>0</b><span>extra services to run besides your own app</span></div>
-      </div>
-    </section>
-
-    <section class="wrap" id="mcp">
-      <div class="section-head">
-        <h2>Built for <b>AI coding agents</b></h2>
-        <p class="lead">Claude Code, Cursor, Codex and any MCP client can read what your Go app just did, instead of guessing from the code.</p>
-      </div>
-      <div class="mcp">
-        <div class="text">
-          <p class="eyebrow">webpprof-mcp</p>
-          <h3>Let the agent reproduce, measure and verify</h3>
-          <p>Ask it to call the slow endpoint, wait for the captured request, read the findings and timeline, fix the code, and compare the timings before and after.</p>
+      <div class="grid split">
+        <div>
+          <h3>Six tools, no write access</h3>
+          <p>The agent can list, wait for and inspect captures. It cannot replay requests, clear events or change settings.</p>
           <div class="tools">
-            <div><code>webpprof_status</code><span>Connection, capacity, retention and sampling</span></div>
-            <div><code>webpprof_list_requests</code><span>Recent requests, filtered by path, status or duration</span></div>
-            <div><code>webpprof_wait_for_request</code><span>Wait for the request the agent just triggered</span></div>
-            <div><code>webpprof_inspect_request</code><span>Findings, event counts and the correlated timeline</span></div>
-            <div><code>webpprof_search_events</code><span>Search queries, logs and errors across captures</span></div>
-            <div><code>webpprof_inspect_event</code><span>One job, schedule or task with its children</span></div>
+            <div><code>webpprof_status</code><span>Connection, capacity, sampling</span></div>
+            <div><code>webpprof_list_requests</code><span>Filter by path, status, duration</span></div>
+            <div><code>webpprof_wait_for_request</code><span>Wait for the request it triggered</span></div>
+            <div><code>webpprof_inspect_request</code><span>Findings and the timeline</span></div>
+            <div><code>webpprof_search_events</code><span>Queries, logs and errors</span></div>
+            <div><code>webpprof_inspect_event</code><span>One job, schedule or task</span></div>
           </div>
-          <a class="hl" href="https://github.com/levskiy0/webpprof/blob/main/docs/mcp.md">MCP setup, tools and security →</a>
+          <a class="more" href="https://github.com/levskiy0/webpprof/blob/main/docs/mcp.md">MCP setup, tools and security →</a>
         </div>
-        <div class="term">
-          <div class="bar"><i></i><i></i><i></i><em>terminal</em></div>
-<pre><span class="c"># install the read-only MCP server</span>
-go install github.com/levskiy0/webpprof/cmd/webpprof-mcp@latest
-
-<span class="c"># register it with Claude Code</span>
+        <div>
+          <div class="term">
+            <div class="bar"><i></i><i></i><i></i><em>terminal</em></div>
+<pre><span class="c"># register the server with Claude Code</span>
 claude mcp add webpprof \
   -e WEBPPROF_TOKEN=<span class="s">"$WEBPPROF_TOKEN"</span> \
-  -- webpprof-mcp --url <span class="s">http://127.0.0.1:6061/debug/webpprof/</span>
+  -- webpprof-mcp \
+  --url <span class="s">http://127.0.0.1:6061/debug/webpprof/</span>
 
-<span class="c"># or use the container image on Docker Desktop</span>
-docker run -i --rm -e WEBPPROF_TOKEN \
-  <span class="p">ghcr.io/levskiy0/webpprof-mcp:latest</span>
+<span class="c"># or Cursor, .cursor/mcp.json</span>
+{ <span class="y">"mcpServers"</span>: { <span class="y">"webpprof"</span>: {
+    <span class="y">"command"</span>: <span class="s">"webpprof-mcp"</span>,
+    <span class="y">"args"</span>: [<span class="s">"--url"</span>, <span class="s">"http://127.0.0.1:6061/debug/webpprof/"</span>]
+} } }
 
-<span class="c"># then ask:</span>
-<span class="k">&gt;</span> Reproduce the slow /api/orders call, find out why
-  it is slow, fix it, and show the timings before and after.</pre>
+<span class="c"># then ask</span>
+<span class="k">&gt;</span> Reproduce the slow /api/orders call, find out
+  why it is slow, fix it, and show the timings
+  before and after.</pre>
+          </div>
         </div>
       </div>
     </section>
 
-    <section class="wrap" id="start">
-      <div class="section-head">
-        <h2>Add it in <b>a few lines</b></h2>
-        <p class="lead">Start a private profiler, wrap your handler, and pass <code>r.Context()</code> to your database, cache, logger and HTTP client.</p>
+    <section id="start" class="col">
+      <div class="head">
+        <span class="kicker">Quick start</span>
+        <h2>Add it in a few lines.</h2>
+        <p class="lede">Start a private profiler, wrap your handler, and pass <code>r.Context()</code> to your database, cache, logger and HTTP client.</p>
       </div>
-      <div class="term" style="max-width:820px;margin:0 auto">
+      <div class="term" style="max-width:760px;margin:0 auto">
         <div class="bar"><i></i><i></i><i></i><em>main.go</em></div>
 <pre>profiler, err := webpprof.<span class="p">Start</span>(<span class="s">"127.0.0.1:6061"</span>,
     webpprof.<span class="p">WithToken</span>(os.<span class="p">Getenv</span>(<span class="s">"WEBPPROF_TOKEN"</span>)))
@@ -445,12 +508,13 @@ handler := webpprofhttp.<span class="p">MiddlewareWith</span>(profiler, app)
       </div>
     </section>
 
-    <section class="wrap" id="compare">
-      <div class="section-head">
-        <h2>How webpprof <b>compares</b></h2>
-        <p class="lead">It does not replace your profiler or your tracing. It answers a narrower question: what did this one request do?</p>
+    <section id="compare" class="col">
+      <div class="head">
+        <span class="kicker">Compare</span>
+        <h2>Not another APM. <span>A narrower question.</span></h2>
+        <p class="lede">webpprof does not replace your profiler or your tracing. It answers one thing: what did this request do?</p>
       </div>
-      <div class="table">
+      <div class="grid table">
         <table>
           <tr><th>Tool</th><th>Best for</th><th>Difference from webpprof</th></tr>
           <tr><td>pprof</td><td>CPU, heap and goroutine profiles</td><td>Shows where the process spends resources, not which queries and calls one request made. Use both.</td></tr>
@@ -461,18 +525,12 @@ handler := webpprofhttp.<span class="p">MiddlewareWith</span>(profiler, app)
       </div>
     </section>
 
-    <section class="wrap faq" id="faq">
-      <div>
-        <h2>Frequently asked questions</h2>
-        <p class="lead">Short answers here. The <a class="hl" href="https://github.com/levskiy0/webpprof/tree/main/docs">docs</a> have the long ones.</p>
-        <div class="ask">
-          <b>Still have a question?</b>
-          <p>Open an issue on GitHub. Bug reports and integration requests are welcome.</p>
-          <a class="btn sm dark" href="https://github.com/levskiy0/webpprof/issues/new/choose">Ask on GitHub</a>
-        </div>
+    <section id="faq" class="col">
+      <div class="head" style="padding-bottom:32px">
+        <h2>Questions</h2>
       </div>
-      <div>
-        <details open><summary>Is there a Laravel Telescope for Go?</summary><p>webpprof follows the same idea: a local dashboard that records requests, SQL queries, cache operations, jobs, mail, logs and exceptions, and links them to the request that caused them. It works with net/http, Gin, Chi, Echo, Fiber and gRPC.</p></details>
+      <div class="grid faq">
+        <details><summary>Is there a Laravel Telescope for Go?</summary><p>webpprof follows the same idea: a local dashboard that records requests, SQL queries, cache operations, jobs, mail, logs and exceptions, and links them to the request that caused them. It works with net/http, Gin, Chi, Echo, Fiber and gRPC.</p></details>
         <details><summary>How do I find N+1 queries in a Go application?</summary><p>Wrap your database driver or ORM (database/sql, pgx, GORM or Bun) with the matching webpprof profiler. Each request then shows repeated query fingerprints as a "Possible N+1" finding with the SQL and the calling line.</p></details>
         <details><summary>Can Claude Code or Cursor debug my Go API?</summary><p>Yes. Install webpprof-mcp, register it as an MCP server, and the agent can list captured requests, wait for the one it reproduced, and read the findings and timeline. The tools are read-only.</p></details>
         <details><summary>How is webpprof different from pprof?</summary><p>pprof shows where a process spends CPU and memory. webpprof shows what one HTTP request did: its SQL, cache, outgoing calls, logs and failures, with automatic findings. The two complement each other.</p></details>
@@ -480,56 +538,100 @@ handler := webpprofhttp.<span class="p">MiddlewareWith</span>(profiler, app)
       </div>
     </section>
 
-    <section class="wrap">
-      <div class="cta">
-        <img src="logo.svg" alt="" width="56" height="56">
-        <h2>Find out why that endpoint is slow</h2>
-        <p>Free and open source under the MIT License.</p>
-        <div class="ctas"><a class="btn amber" href="https://github.com/levskiy0/webpprof#getting-started">Get started</a></div>
-        <div class="copy"><span>go get github.com/levskiy0/webpprof@latest</span><button type="button" data-copy="go get github.com/levskiy0/webpprof@latest">Copy</button></div>
+    <section class="cta narrow">
+      <div class="tile"><img src="logo.svg" alt="" width="52" height="52"></div>
+      <h2>Find out why that endpoint is slow.</h2>
+      <p class="lede">Free and open source under the MIT License.</p>
+      <div class="actions">
+        <a class="btn primary" href="https://github.com/levskiy0/webpprof#getting-started">Get started</a>
+        <a class="btn" href="https://github.com/levskiy0/webpprof/tree/main/docs">Read the docs</a>
       </div>
     </section>
   </main>
 
-  <footer class="wrap">
-    <div class="foot">
-      <div>
-        <a class="brand" href="./"><img src="logo.svg" alt="" width="28" height="28">webpprof</a>
-        <p>An open-source request profiler and debug toolbar for Go, with an MCP server for AI coding agents.</p>
-      </div>
-      <div>
-        <h4>Product</h4>
-        <a href="#features">Features</a>
-        <a href="#mcp">MCP server</a>
-        <a href="#integrations">Integrations</a>
-        <a href="https://github.com/levskiy0/webpprof/blob/main/CHANGELOG.md">Changelog</a>
-      </div>
-      <div>
-        <h4>Docs</h4>
-        <a href="https://github.com/levskiy0/webpprof#getting-started">Getting started</a>
-        <a href="https://github.com/levskiy0/webpprof/blob/main/docs/mcp.md">MCP guide</a>
-        <a href="https://github.com/levskiy0/webpprof/blob/main/docs/security.md">Security</a>
-        <a href="https://pkg.go.dev/github.com/levskiy0/webpprof">pkg.go.dev</a>
-      </div>
-      <div>
-        <h4>Community</h4>
-        <a href="https://github.com/levskiy0/webpprof">GitHub</a>
-        <a href="https://github.com/levskiy0/webpprof/issues">Issues</a>
-        <a href="https://github.com/levskiy0/webpprof/blob/main/CONTRIBUTING.md">Contributing</a>
-      </div>
+  <footer class="col">
+    <div class="links">
+      <a href="https://github.com/levskiy0/webpprof">GitHub</a>
+      <a href="https://github.com/levskiy0/webpprof/tree/main/docs">Docs</a>
+      <a href="https://github.com/levskiy0/webpprof/blob/main/docs/mcp.md">MCP guide</a>
+      <a href="https://github.com/levskiy0/webpprof/blob/main/docs/security.md">Security</a>
+      <a href="https://github.com/levskiy0/webpprof/blob/main/CHANGELOG.md">Changelog</a>
+      <a href="https://github.com/levskiy0/webpprof/blob/main/CONTRIBUTING.md">Contributing</a>
+      <a href="https://pkg.go.dev/github.com/levskiy0/webpprof">pkg.go.dev</a>
     </div>
-    <div class="legal">MIT License. The Go gopher was designed by Renée French.</div>
+    <p class="legal">MIT License. The Go gopher was designed by Renée French.</p>
   </footer>
 
   <script>
-    document.querySelectorAll('[data-copy]').forEach(function (b) {
-      b.addEventListener('click', function () {
-        navigator.clipboard.writeText(b.dataset.copy).then(function () {
-          b.textContent = 'Copied';
-          setTimeout(function () { b.textContent = 'Copy'; }, 1500);
+    (function () {
+      var copyIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';
+      var doneIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>';
+      document.querySelectorAll('.copy').forEach(function (b) {
+        b.innerHTML = copyIcon;
+        b.addEventListener('click', function () {
+          var text = b.parentElement.querySelector('code').textContent;
+          navigator.clipboard.writeText(text).then(function () {
+            b.innerHTML = doneIcon; b.classList.add('done');
+            setTimeout(function () { b.innerHTML = copyIcon; b.classList.remove('done'); }, 1400);
+          });
         });
       });
-    });
+
+      function tablist(list, onSelect) {
+        var tabs = Array.prototype.slice.call(list.querySelectorAll('[role="tab"]'));
+        function select(i, focus) {
+          tabs.forEach(function (t, j) {
+            t.setAttribute('aria-selected', String(i === j));
+            t.tabIndex = i === j ? 0 : -1;
+          });
+          if (focus) tabs[i].focus();
+          onSelect(i);
+        }
+        tabs.forEach(function (t, i) {
+          t.addEventListener('click', function () { select(i, false); });
+          t.addEventListener('keydown', function (e) {
+            if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+              e.preventDefault();
+              select((i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length, true);
+            }
+          });
+        });
+        return { select: select, count: tabs.length, tabs: tabs };
+      }
+
+      var panels = document.querySelectorAll('.box [role="tabpanel"]');
+      tablist(document.querySelector('.seg'), function (i) {
+        panels.forEach(function (p, j) { p.hidden = i !== j; });
+      });
+
+      var frames = document.querySelectorAll('.frames img');
+      var tabsEl = document.querySelector('.tabs');
+      var current = 0, timer = null, DUR = 6000;
+      var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      var shots = tablist(tabsEl, function (i) {
+        current = i;
+        frames.forEach(function (f, j) { f.classList.toggle('on', i === j); });
+        restart();
+      });
+      function restart() {
+        clearTimeout(timer);
+        if (reduce) return;
+        tabsEl.classList.remove('playing'); void tabsEl.offsetWidth; tabsEl.classList.add('playing');
+        tabsEl.style.setProperty('--dur', DUR + 'ms');
+        timer = setTimeout(function () { shots.select((current + 1) % shots.count, false); }, DUR);
+      }
+      var show = document.querySelector('.show');
+      show.addEventListener('mouseenter', function () { clearTimeout(timer); tabsEl.classList.remove('playing'); });
+      show.addEventListener('mouseleave', restart);
+      if ('IntersectionObserver' in window) {
+        new IntersectionObserver(function (es) {
+          es.forEach(function (e) { if (e.isIntersecting) restart(); else { clearTimeout(timer); tabsEl.classList.remove('playing'); } });
+        }).observe(show);
+      } else { restart(); }
+
+      var nav = document.getElementById('nav');
+      addEventListener('scroll', function () { nav.classList.toggle('scrolled', scrollY > 8); }, { passive: true });
+    })();
   </script>
 </body>
 </html>
